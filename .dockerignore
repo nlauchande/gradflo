@@ -1,0 +1,7 @@
+.git
+.venv
+.gradflow
+.env
+data
+**/__pycache__
+**/.ipynb_checkpoints

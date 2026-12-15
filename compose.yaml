@@ -1,0 +1,91 @@
+# Container mode: JupyterLab + MLflow + Postgres, built from the same uv.lock
+# as the local environment. Meant for a server, or if you prefer containers.
+# On your own machine `uv run start.py` is simpler. See docs/deploy.md.
+#
+#   cp .env.example .env      # then set JUPYTER_TOKEN
+#   docker compose up --build
+name: gradflow
+
+x-image: &image
+  build: .
+  image: gradflow:local
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: mlflow
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mlflow}
+      POSTGRES_DB: mlflow
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mlflow -d mlflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mlflow:
+    <<: *image
+    command:
+      - sh
+      - -c
+      - >
+        exec mlflow server --host 0.0.0.0 --port 5000
+        --backend-store-uri "$$BACKEND_STORE_URI"
+        --artifacts-destination "$$ARTIFACTS_DESTINATION"
+        --allowed-hosts "$$ALLOWED_HOSTS"
+    environment:
+      # Defaults keep everything in local volumes. Point these at a managed
+      # Postgres and a bucket to make the data durable (see docs/deploy.md).
+      BACKEND_STORE_URI: ${MLFLOW_BACKEND_STORE_URI:-postgresql://mlflow:${POSTGRES_PASSWORD:-mlflow}@postgres:5432/mlflow}
+      ARTIFACTS_DESTINATION: ${MLFLOW_ARTIFACTS_DESTINATION:-/mlartifacts}
+      # Host names the MLflow UI and API may be reached under. Add your
+      # domain here when you put the server behind one.
+      ALLOWED_HOSTS: ${MLFLOW_ALLOWED_HOSTS:-mlflow:5000,localhost:*,127.0.0.1:*}
+      AWS_ACCESS_KEY_ID:
+      AWS_SECRET_ACCESS_KEY:
+      AWS_SESSION_TOKEN:
+      AWS_DEFAULT_REGION:
+    volumes:
+      - mlflow-artifacts:/mlartifacts
+    ports:
+      - "127.0.0.1:${MLFLOW_PORT:-5001}:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  jupyter:
+    <<: *image
+    command:
+      - jupyter
+      - lab
+      - --ip=0.0.0.0
+      - --port=8888
+      - --no-browser
+      - --allow-root
+      - --ServerApp.root_dir=/workspace
+    environment:
+      JUPYTER_TOKEN: ${JUPYTER_TOKEN:?Set JUPYTER_TOKEN in .env (see .env.example)}
+      MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      MLFLOW_TRACKING_USERNAME:
+      MLFLOW_TRACKING_PASSWORD:
+      LLM_BASE_URL:
+      LLM_API_KEY:
+      LLM_MODEL:
+    volumes:
+      - .:/workspace
+    ports:
+      - "127.0.0.1:${JUPYTER_PORT:-8888}:8888"
+    depends_on:
+      mlflow:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  mlflow-artifacts:
