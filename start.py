@@ -36,7 +36,11 @@ WINDOWS = os.name == "nt"
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 # Templates that need an optional extra: template name -> (module, extra).
-OPTIONAL = {"vision": ("torch", "vision"), "llm": ("openai", "llm")}
+OPTIONAL = {
+    "vision": ("torch", "vision"),
+    "vision-mlx": ("mlx", "mlx"),
+    "llm": ("openai", "llm"),
+}
 
 
 # --------------------------------------------------------------- helpers ---

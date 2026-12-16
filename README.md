@@ -28,6 +28,7 @@ Each template is a folder with a script that trains and logs to MLflow, and a no
 | [`regression`](templates/regression) | Predict a number | Diabetes progression (bundled) | none |
 | [`classification`](templates/classification) | Predict a class, with a hyperparameter sweep | Breast cancer diagnosis (bundled) | none |
 | [`vision`](templates/vision) | Classify images with a small CNN | FashionMNIST (30 MB download) | `uv sync --extra vision` |
+| [`vision-mlx`](templates/vision-mlx) | The same image task in Apple's MLX (for Apple Silicon; slow on a Linux CPU) | FashionMNIST (30 MB download) | `uv sync --extra mlx` |
 | [`llm`](templates/llm) | Prompt a language model, trace and score it | Support tickets (in the repo) | `uv sync --extra llm` |
 
 To start your own project, copy a template folder and change its `load_data` function.
