@@ -40,7 +40,7 @@ from data import download
 # count columns here are never missing.
 warnings.filterwarnings("ignore", message="Hint: Inferred schema contains integer")
 
-EXPERIMENT = "gradflow-competition"
+EXPERIMENT = "gradflo-competition"
 SUBMISSIONS_DIR = Path(__file__).resolve().parents[2] / "submissions"
 
 # MLflow saves scikit-learn models in a format that only loads types it has

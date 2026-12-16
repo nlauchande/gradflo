@@ -1276,7 +1276,7 @@ wheels = [
 ]
 
 [[package]]
-name = "gradflow"
+name = "gradflo"
 version = "0.2.0"
 source = { virtual = "." }
 dependencies = [

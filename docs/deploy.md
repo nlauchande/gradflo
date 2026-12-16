@@ -12,7 +12,7 @@ MLFLOW_TRACKING_URI=https://mlflow.example.com
 
 `uv run start.py` then skips the local MLflow server and JupyterLab logs to the remote one. Notebooks and scripts do not change. If the server needs a login, also set `MLFLOW_TRACKING_USERNAME` and `MLFLOW_TRACKING_PASSWORD`.
 
-Runs already recorded in the local `.gradflow/` store stay there. They are not copied to the remote server.
+Runs already recorded in the local `.gradflo/` store stay there. They are not copied to the remote server.
 
 ### SageMaker managed MLflow
 
@@ -44,17 +44,17 @@ MLFLOW_TRACKING_URI=https://mlflow.example.com uv run templates/regression/train
 As a container, for a job runner, Kubernetes or a SageMaker training job:
 
 ```bash
-docker build -t gradflow .
+docker build -t gradflo .
 ```
 
 ```bash
-docker run --rm -e MLFLOW_TRACKING_URI=https://mlflow.example.com gradflow python templates/regression/train.py
+docker run --rm -e MLFLOW_TRACKING_URI=https://mlflow.example.com gradflo python templates/regression/train.py
 ```
 
 The image holds the base environment. Add optional libraries at build time:
 
 ```bash
-docker build --build-arg EXTRAS="--extra server --extra vision" -t gradflow .
+docker build --build-arg EXTRAS="--extra server --extra vision" -t gradflo .
 ```
 
 ## 3. Serving: use the trained model

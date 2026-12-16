@@ -1,12 +1,12 @@
-# The gradflow environment as a container image, built from the same uv.lock
+# The gradflo environment as a container image, built from the same uv.lock
 # as the local environment. Used by compose.yaml and for running a template's
 # script as a job:
 #
-#   docker build -t gradflow .
-#   docker run --rm -e MLFLOW_TRACKING_URI=... gradflow python templates/regression/train.py
+#   docker build -t gradflo .
+#   docker run --rm -e MLFLOW_TRACKING_URI=... gradflo python templates/regression/train.py
 #
 # Add optional libraries with, for example:
-#   docker build --build-arg EXTRAS="--extra server --extra vision" -t gradflow .
+#   docker build --build-arg EXTRAS="--extra server --extra vision" -t gradflo .
 FROM python:3.13-slim
 
 COPY --from=ghcr.io/astral-sh/uv:0.11 /uv /usr/local/bin/uv

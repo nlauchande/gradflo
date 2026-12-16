@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gradflow launcher.
+"""gradflo launcher.
 
     uv run start.py          start MLflow and JupyterLab, wired together
     uv run start.py check    smoke-test the environment and the templates
@@ -27,7 +27,8 @@ import webbrowser
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-STATE = ROOT / ".gradflow"
+STATE = ROOT / ".gradflo"
+OLD_STATE = ROOT / ".gradflow"  # the folder's name before the project was renamed
 TEMPLATES = ROOT / "templates"
 HOST = "127.0.0.1"
 WINDOWS = os.name == "nt"
@@ -205,6 +206,8 @@ def cmd_up(args: argparse.Namespace) -> int:
     env = child_env()
     mlflow_proc = jupyter_proc = None
     mlflow_log = None
+    if OLD_STATE.exists() and not STATE.exists():  # keep runs recorded before the rename
+        OLD_STATE.rename(STATE)
     stop_on_signals()
     try:
         remote = env.get("MLFLOW_TRACKING_URI")
@@ -234,7 +237,7 @@ def cmd_up(args: argparse.Namespace) -> int:
 
         where = "remote, from MLFLOW_TRACKING_URI" if remote else "local"
         print(
-            "\ngradflow is running\n\n"
+            "\ngradflo is running\n\n"
             f"  JupyterLab  {lab_url}\n"
             f"  MLflow      {tracking_uri}  ({where})\n\n"
             f"  Data and logs are in {STATE.relative_to(ROOT)}/\n"
@@ -311,7 +314,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     """Run every installed template against a throwaway MLflow server."""
     env = child_env()
     env.pop("MLFLOW_TRACKING_URI", None)  # never test against a real server
-    env.update(GRADFLOW_QUICK="1", MPLBACKEND="Agg", PYTHONUNBUFFERED="1")
+    env.update(GRADFLO_QUICK="1", MPLBACKEND="Agg", PYTHONUNBUFFERED="1")
     stop_on_signals()
 
     templates = sorted(p for p in TEMPLATES.iterdir() if (p / "walkthrough.ipynb").exists())
@@ -322,7 +325,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     ran: list[str] = []
     mlflow_proc = fake_llm = None
 
-    with tempfile.TemporaryDirectory(prefix="gradflow-check-", ignore_cleanup_errors=True) as tmp:
+    with tempfile.TemporaryDirectory(prefix="gradflo-check-", ignore_cleanup_errors=True) as tmp:
         tmp_path = Path(tmp)
         try:
             print("Starting a temporary MLflow server ...", flush=True)
@@ -365,8 +368,8 @@ def cmd_check(args: argparse.Namespace) -> int:
             counts = finished_runs_with_metrics(tracking_uri)
             print("\nRuns recorded in MLflow:")
             for name in ran:
-                count = counts.get(f"gradflow-{name}", 0)
-                print(f"  gradflow-{name}: {count}")
+                count = counts.get(f"gradflo-{name}", 0)
+                print(f"  gradflo-{name}: {count}")
                 if count == 0:
                     failed.append(f"{name} (no finished run with metrics in MLflow)")
         except KeyboardInterrupt:

@@ -1,5 +1,5 @@
 [project]
-name = "gradflow"
+name = "gradflo"
 version = "0.2.0"
 description = "Agentic Data Science lightweight platform: a one-command local environment with JupyterLab, MLflow and starter templates."
 readme = "README.md"

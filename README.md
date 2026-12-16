@@ -1,4 +1,4 @@
-# gradflow
+# gradflo
 
 **Agentic Data Science lightweight platform.**
 
@@ -83,8 +83,8 @@ To add another source, write one function in `data.py` and decorate it with `@so
 |---|---|
 | Add a library | `uv add <name>`, then restart `uv run start.py` |
 | Change ports or other settings | Copy `.env.example` to `.env` and edit it |
-| Find your data | The MLflow database, models and logs are in `.gradflow/` |
-| Start again from nothing | Stop gradflow and delete `.gradflow/` |
+| Find your data | The MLflow database, models and logs are in `.gradflo/` |
+| Start again from nothing | Stop gradflo and delete `.gradflo/` |
 | Check that everything works | `uv run start.py check` runs every installed template against a temporary MLflow server |
 
 JupyterLab and MLflow listen on your machine only (`127.0.0.1`), and JupyterLab requires the token in the address that `start.py` prints.

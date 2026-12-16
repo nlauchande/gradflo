@@ -1,6 +1,6 @@
 .git
 .venv
-.gradflow
+.gradflo
 .env
 data
 **/__pycache__
