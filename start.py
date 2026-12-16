@@ -49,6 +49,9 @@ def child_env() -> dict[str, str]:
     # even on a machine that sends other traffic through an HTTP proxy.
     for name in ("NO_PROXY", "no_proxy"):
         env[name] = ",".join(filter(None, [env.get(name), "127.0.0.1", "localhost"]))
+    # MLflow prints emoji, which the default Windows text encoding cannot write
+    # to a file or a pipe.
+    env.setdefault("PYTHONUTF8", "1")
     return env
 
 
@@ -291,7 +294,8 @@ def run_step(label: str, cmd: list[str], env: dict[str, str], cwd: Path) -> bool
     started = time.monotonic()
     result = subprocess.run(
         cmd, env=env, cwd=cwd, stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+        stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+        encoding="utf-8", errors="replace",
     )
     seconds = time.monotonic() - started
     if result.returncode == 0:

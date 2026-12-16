@@ -4,7 +4,7 @@ Data: scikit-learn's breast cancer dataset (569 tumours, 30 measurements;
 the target is malignant or benign). To use your own data, change `load_data`
 and nothing else.
 
-    python train.py                               # XGBoost, defaults
+    python train.py                               # gradient boosting, defaults
     python train.py --model logreg --alpha 0.5
     python train.py --sweep                       # small hyperparameter sweep
 """
@@ -18,19 +18,23 @@ from itertools import product
 import mlflow
 from matplotlib.figure import Figure
 from sklearn.datasets import load_breast_cancer
+from sklearn.ensemble import GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (ConfusionMatrixDisplay, accuracy_score, f1_score,
                              roc_auc_score)
 from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
-from xgboost import XGBClassifier
 
 # MLflow warns that integer columns cannot hold missing values. The only
 # integers here are the predicted class labels, which are never missing.
 warnings.filterwarnings("ignore", message="Hint: Inferred schema contains integer")
 
 EXPERIMENT = "gradflow-classification"
+# MLflow saves scikit-learn models in a format that only loads types it has
+# been told are safe. Tree-based models need this one allowed explicitly,
+# which is fine for models you trained yourself.
+TRUSTED_TYPES = ["sklearn.tree._tree.Tree"]
 CLASS_NAMES = ["malignant", "benign"]
 
 
@@ -53,7 +57,7 @@ def confusion_matrix_figure(y_true, y_pred) -> Figure:
 
 
 def train(
-    model: str = "xgboost",
+    model: str = "boosting",
     *,
     alpha: float = 1.0,
     n_estimators: int = 200,
@@ -70,12 +74,12 @@ def train(
     if model == "logreg":
         params = {"alpha": alpha}  # regularisation strength
         estimator = make_pipeline(StandardScaler(), LogisticRegression(**params, max_iter=1000))
-    elif model == "xgboost":
+    elif model == "boosting":
         params = {"n_estimators": n_estimators, "max_depth": max_depth,
                   "learning_rate": learning_rate}
-        estimator = XGBClassifier(**params, random_state=seed)
+        estimator = GradientBoostingClassifier(**params, random_state=seed)
     else:
-        raise ValueError(f"Unknown model {model!r}; choose 'logreg' or 'xgboost'.")
+        raise ValueError(f"Unknown model {model!r}; choose 'logreg' or 'boosting'.")
 
     mlflow.set_experiment(EXPERIMENT)
     with mlflow.start_run(run_name=run_name or model, nested=nested) as run:
@@ -92,9 +96,8 @@ def train(
         }
         mlflow.log_metrics(metrics)
         mlflow.log_figure(confusion_matrix_figure(y_test, predictions), "confusion_matrix.png")
-        # XGBoost models are saved in XGBoost's own format, the rest as scikit-learn.
-        flavor = mlflow.xgboost if model == "xgboost" else mlflow.sklearn
-        flavor.log_model(estimator, name="model", input_example=X_train.head(5))
+        mlflow.sklearn.log_model(estimator, name="model", input_example=X_train.head(5),
+                                 skops_trusted_types=TRUSTED_TYPES)
 
     print(f"{run_name or model}: " + ", ".join(f"{k}={v:.3f}" for k, v in metrics.items()))
     return run.info.run_id
@@ -113,7 +116,7 @@ def sweep(
     with mlflow.start_run(run_name="sweep") as parent:
         for max_depth, learning_rate in product(max_depths, learning_rates):
             run_id = train(
-                "xgboost", max_depth=max_depth, learning_rate=learning_rate, seed=seed,
+                "boosting", max_depth=max_depth, learning_rate=learning_rate, seed=seed,
                 run_name=f"depth={max_depth} lr={learning_rate}", nested=True,
             )
             score = mlflow.get_run(run_id).data.metrics[metric]
@@ -127,15 +130,15 @@ def sweep(
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--model", choices=["logreg", "xgboost"], default="xgboost")
+    parser.add_argument("--model", choices=["logreg", "boosting"], default="boosting")
     parser.add_argument("--alpha", type=float, default=1.0, help="logreg only")
-    parser.add_argument("--n-estimators", type=int, default=200, help="xgboost only")
-    parser.add_argument("--max-depth", type=int, default=3, help="xgboost only")
-    parser.add_argument("--learning-rate", type=float, default=0.1, help="xgboost only")
+    parser.add_argument("--n-estimators", type=int, default=200, help="boosting only")
+    parser.add_argument("--max-depth", type=int, default=3, help="boosting only")
+    parser.add_argument("--learning-rate", type=float, default=0.1, help="boosting only")
     parser.add_argument("--test-size", type=float, default=0.2)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--sweep", action="store_true",
-                        help="run a small XGBoost hyperparameter sweep instead")
+                        help="run a small gradient boosting hyperparameter sweep instead")
     args = vars(parser.parse_args())
     run_id = sweep(seed=args["seed"]) if args.pop("sweep") else train(**args)
     print(f"MLflow run: {run_id}")

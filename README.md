@@ -12,7 +12,7 @@ cd gradflow
 uv run start.py
 ```
 
-The first run downloads about 1.2 GB of libraries. After that it starts in a few seconds and prints two addresses:
+The first run downloads a little under 1 GB of libraries. After that it starts in a few seconds and prints two addresses:
 
 - **JupyterLab**, where you work. Open `templates/regression/walkthrough.ipynb` to begin.
 - **MLflow**, where every training run is recorded: parameters, metrics, plots and the trained model.
@@ -62,6 +62,8 @@ To use a hosted API instead, copy `.env.example` to `.env` and set `LLM_BASE_URL
 | Find your data | The MLflow database, models and logs are in `.gradflow/` |
 | Start again from nothing | Stop gradflow and delete `.gradflow/` |
 | Check that everything works | `uv run start.py check` runs every installed template against a temporary MLflow server |
+
+XGBoost and LightGBM install the same way (`uv add xgboost`). On macOS they also need `brew install libomp`, which is why the templates use scikit-learn's own gradient boosting.
 
 JupyterLab and MLflow listen on your machine only (`127.0.0.1`), and JupyterLab requires the token in the address that `start.py` prints.
 
