@@ -142,3 +142,8 @@ mlruns
 */gradflow/data/
 */.local
 
+
+# gradflow local state (MLflow database, artifacts, logs)
+.gradflow/
+# datasets downloaded by the templates
+data/

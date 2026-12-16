@@ -1,0 +1,29 @@
+[project]
+name = "gradflow"
+version = "0.2.0"
+description = "A one-command local machine learning environment: JupyterLab, MLflow and starter templates."
+readme = "README.md"
+requires-python = ">=3.12"
+# The base environment. Add a library with `uv add <name>`.
+dependencies = [
+    "ipywidgets>=8.1.9",
+    "jupyterlab>=4.7.0",
+    "matplotlib>=3.11.2",
+    "mlflow>=3.18,<4",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "pip>=26.3.1",
+    "scikit-learn>=1.10.0",
+    "seaborn>=0.13.2",
+]
+
+[project.optional-dependencies]
+# Heavier libraries are opt-in: `uv sync --extra vision --extra llm`
+vision = ["torch", "torchvision"]
+llm = ["openai"]
+# Drivers the MLflow server needs for Postgres and S3 (used by the Dockerfile).
+server = ["boto3", "psycopg[binary]"]
+
+[tool.uv]
+# This repo is an environment, not an installable package.
+package = false

@@ -1,0 +1,25 @@
+text,label
+I was charged twice for my subscription this month.,billing
+Can I get a refund for the annual plan I bought yesterday?,billing
+My invoice shows the wrong VAT number.,billing
+Why did the price of my plan go up without notice?,billing
+The payment with my credit card keeps getting declined.,billing
+I need a receipt for my last three payments.,billing
+The app crashes every time I open the settings page.,technical
+I get error 500 when I try to upload a file.,technical
+The export to CSV produces an empty file.,technical
+Sync between my phone and laptop stopped working.,technical
+The page takes more than a minute to load since the update.,technical
+Notifications arrive hours late on Android.,technical
+I forgot my password and the reset email never arrives.,account
+How do I change the email address on my profile?,account
+Please delete my account and all my data.,account
+I cannot log in after enabling two-factor authentication.,account
+Someone else seems to have signed in to my profile.,account
+I want to add a colleague as an admin on our team.,account
+My order has not arrived and it has been two weeks.,shipping
+The tracking number you sent does not work.,shipping
+The package arrived damaged and the box was open.,shipping
+Can I change the delivery address for an order already sent?,shipping
+I received the wrong item in my parcel.,shipping
+Do you deliver to Mozambique and how long does it take?,shipping
