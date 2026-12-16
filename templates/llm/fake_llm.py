@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
+import socketserver
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 KEYWORDS = {
@@ -58,9 +59,18 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    def server_bind(self) -> None:
+        # Skip HTTPServer's reverse DNS lookup of its own address, which can
+        # take tens of seconds on macOS.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--port", type=int, default=5201)
     port = parser.parse_args().port
-    print(f"Fake LLM listening on http://127.0.0.1:{port}/v1")
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    server = Server(("127.0.0.1", port), Handler)
+    print(f"Fake LLM listening on http://127.0.0.1:{port}/v1", flush=True)
+    server.serve_forever()
