@@ -147,3 +147,5 @@ mlruns
 .gradflow/
 # datasets downloaded by the templates
 data/
+# submission files written by the competition template
+submissions/

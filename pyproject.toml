@@ -1,7 +1,7 @@
 [project]
 name = "gradflow"
 version = "0.2.0"
-description = "A one-command local machine learning environment: JupyterLab, MLflow and starter templates."
+description = "Agentic Data Science lightweight platform: a one-command local environment with JupyterLab, MLflow and starter templates."
 readme = "README.md"
 requires-python = ">=3.12"
 # The base environment. Add a library with `uv add <name>`.
@@ -23,6 +23,19 @@ vision = ["torch", "torchvision"]
 llm = ["openai"]
 # Drivers the MLflow server needs for Postgres and S3 (used by the Dockerfile).
 server = ["boto3", "psycopg[binary]"]
+# Competition template: data download (Kaggle, Numerai) and tuning.
+compete = [
+    "kagglehub>=1.0.3",
+    "numerapi>=3.1.2",
+    "optuna>=5.1.0",
+]
+# More gradient boosting libraries. On macOS, LightGBM and XGBoost also need
+# `brew install libomp`.
+boost = [
+    "catboost>=1.2.10",
+    "lightgbm>=4.7.0",
+    "xgboost>=3.4.1",
+]
 
 [tool.uv]
 # This repo is an environment, not an installable package.
