@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>gradflo: a local machine learning environment in one command</title>
-<meta name="description" content="gradflo starts JupyterLab, MLflow experiment tracking and the usual libraries with one command, already wired together, plus four starter templates.">
+<meta name="description" content="gradflo creates a machine learning project of your own from a starter template and starts JupyterLab and MLflow experiment tracking with one command, already wired together.">
 <meta property="og:title" content="gradflo">
 <meta property="og:description" content="A local machine learning environment that starts with one command: JupyterLab, MLflow and four starter templates.">
 <meta property="og:type" content="website">
@@ -38,9 +38,9 @@
     <div>
       <p class="eyebrow">Open source · MIT</p>
       <h1>Your machine learning environment, in <span class="grad">one command</span>.</h1>
-      <p class="lede">gradflo starts JupyterLab and MLflow experiment tracking on your laptop, already wired together, with the usual libraries and four starter templates. No setup, no account, no cloud.</p>
-      <div class="cmd" data-copy="git clone https://github.com/nlauchande/gradflo && cd gradflo && uv run start.py">
-        <code><span class="p">$</span> uv run start.py</code>
+      <p class="lede">gradflo creates a project of your own from a starter template, then starts JupyterLab and MLflow experiment tracking on your laptop, already wired together. No setup, no account, no cloud.</p>
+      <div class="cmd" data-copy="uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project && cd my-project && uv run gradflo start">
+        <code><span class="p">$</span> uv run gradflo start</code>
         <button type="button" class="copy" aria-label="Copy the full quickstart command">Copy</button>
       </div>
       <p class="cta">
@@ -49,17 +49,18 @@
       </p>
     </div>
 
-    <div class="term" role="img" aria-label="Terminal output of uv run start.py showing the JupyterLab and MLflow addresses">
+    <div class="term" role="img" aria-label="Terminal output of uv run gradflo start showing the JupyterLab and MLflow addresses">
       <div class="term-bar"><i></i><i></i><i></i><span>gradflo</span></div>
-<pre><span class="p">$</span> uv run start.py
+<pre><span class="p">$</span> uv run gradflo start
 Starting MLflow ...
 Starting JupyterLab ...
 
 <b>gradflo is running</b>
 
   JupyterLab  <u>http://127.0.0.1:8888/lab?token=…</u>
-  MLflow      <u>http://127.0.0.1:5000</u>  (local)
+  MLflow      <u>http://127.0.0.1:5001</u>  (local)
 
+  Project     ~/my-project
   Data and logs are in .gradflo/
   Press Ctrl-C to stop.
 </pre>
@@ -78,8 +79,8 @@ Starting JupyterLab ...
       <p>Every training run is recorded with its parameters, metrics, plots and trained model. Notebooks log to it with no configuration.</p>
     </article>
     <article>
-      <h3>Only uv required</h3>
-      <p>uv installs Python and every library for you, pinned by a lock file, so a run on another machine uses the same versions as yours.</p>
+      <h3>Your project, your git</h3>
+      <p>Each project is its own folder and git repository. gradflo is a library it depends on, so your history stays yours and gradflo updates through uv.</p>
     </article>
   </div>
 </section>
@@ -88,15 +89,16 @@ Starting JupyterLab ...
   <div class="wrap narrow">
     <h2>Quickstart</h2>
     <p>You need <a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a> and nothing else.</p>
-    <div class="code" data-copy="git clone https://github.com/nlauchande/gradflo
-cd gradflo
-uv run start.py">
-<pre><span class="p">$</span> git clone https://github.com/nlauchande/gradflo
-<span class="p">$</span> cd gradflo
-<span class="p">$</span> uv run start.py</pre>
+    <div class="code long" data-copy="uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project
+cd my-project
+uv run gradflo start">
+<pre><span class="p">$</span> uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project
+<span class="p">$</span> cd my-project
+<span class="p">$</span> uv run gradflo start</pre>
       <button type="button" class="copy">Copy</button>
     </div>
-    <p>The first run downloads a little under 1 GB of libraries. After that it starts in a few seconds and prints two addresses, one for JupyterLab and one for MLflow. Open <code>templates/regression/walkthrough.ipynb</code> to begin, and press Ctrl-C in the terminal to stop both.</p>
+    <p>The first command asks which template you want and creates <code>my-project/</code>, a folder of your own with its own git repository. You never clone gradflo or work inside it. uv installs Python and every library, pinned by a lock file.</p>
+    <p>The first run downloads a little under 1 GB of libraries. After that it starts in a few seconds and prints two addresses, one for JupyterLab and one for MLflow. Open <code>walkthrough.ipynb</code> to begin, and press Ctrl-C in the terminal to stop both.</p>
     <p class="muted">JupyterLab and MLflow listen on your machine only (<code>127.0.0.1</code>), and JupyterLab requires the token in the address that gradflo prints.</p>
   </div>
 </section>
@@ -104,31 +106,31 @@ uv run start.py">
 <section id="templates" class="alt">
   <div class="wrap">
     <h2>Four starter templates</h2>
-    <p class="sub">Each one is a folder with a script that trains and logs to MLflow, and a notebook that walks through it: look at the data, train, compare runs, load the model back and predict. To start your own project, copy a folder and change its <code>load_data</code> function.</p>
+    <p class="sub">Each one is a script that trains and logs to MLflow, and a notebook that walks through it: look at the data, train, compare runs, load the model back and predict. Pick one when you create a project, or pass <code>--template</code>, then change its <code>load_data</code> function to use your own data.</p>
     <div class="cards">
-      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/templates/regression">
+      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/regression">
         <span class="tag">regression</span>
         <h3>Predict a number</h3>
         <p>Diabetes progression data, bundled.</p>
-        <span class="meta">No extra install</span>
+        <span class="meta">No extra libraries</span>
       </a>
-      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/templates/classification">
+      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/classification">
         <span class="tag">classification</span>
         <h3>Predict a class</h3>
         <p>Breast cancer diagnosis data, with a hyperparameter sweep.</p>
-        <span class="meta">No extra install</span>
+        <span class="meta">No extra libraries</span>
       </a>
-      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/templates/vision">
+      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/vision">
         <span class="tag">vision</span>
         <h3>Classify images</h3>
         <p>A small CNN on FashionMNIST, on your GPU when there is one.</p>
-        <span class="meta"><code>uv sync --extra vision</code></span>
+        <span class="meta">PyTorch, installed for you</span>
       </a>
-      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/templates/llm">
+      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/llm">
         <span class="tag">llm</span>
         <h3>Prompt a language model</h3>
         <p>Trace and score it on support tickets, with local Ollama or any OpenAI-compatible API.</p>
-        <span class="meta"><code>uv sync --extra llm</code></span>
+        <span class="meta"><code>openai</code>, installed for you</span>
       </a>
     </div>
   </div>
@@ -147,7 +149,7 @@ uv run start.py">
       <article>
         <span class="n">2</span>
         <h3>Training</h3>
-        <p>The same <code>train.py</code> runs on a server with <code>uv run</code>, or in a container built from the <code>Dockerfile</code>.</p>
+        <p>The same <code>train.py</code> runs on a server with <code>uv run</code>, or in a container built from your project's <code>Dockerfile</code>.</p>
       </article>
       <article>
         <span class="n">3</span>
@@ -173,11 +175,13 @@ uv run gradflo deploy <run-id> --mode batch --input rows.csv">
   <div class="wrap narrow">
     <h2>Everyday use</h2>
     <dl class="uses">
-      <div><dt>Add a library</dt><dd><code>uv add &lt;name&gt;</code>, then restart <code>uv run start.py</code></dd></div>
+      <div><dt>Add a library</dt><dd><code>uv add &lt;name&gt;</code>, then restart <code>uv run gradflo start</code></dd></div>
       <div><dt>Change ports or other settings</dt><dd>Copy <code>.env.example</code> to <code>.env</code> and edit it</dd></div>
       <div><dt>Find your data</dt><dd>The MLflow database, models and logs are in <code>.gradflo/</code></dd></div>
       <div><dt>Start again from nothing</dt><dd>Stop gradflo and delete <code>.gradflo/</code></dd></div>
-      <div><dt>Check that everything works</dt><dd><code>uv run start.py check</code> runs every installed template against a temporary MLflow server</dd></div>
+      <div><dt>Check that everything works</dt><dd><code>uv run gradflo check</code> runs your script and notebook against a temporary MLflow server</dd></div>
+      <div><dt>Update gradflo</dt><dd><code>uv lock --upgrade-package gradflo</code></dd></div>
+      <div><dt>Keep your work in git</dt><dd>Your project is already a repository. Add a remote and push</dd></div>
     </dl>
   </div>
 </section>
@@ -185,7 +189,7 @@ uv run gradflo deploy <run-id> --mode batch --input rows.csv">
 <section class="final">
   <div class="wrap narrow">
     <h2>Start training in a minute</h2>
-    <p>Clone the repository, run one command, open a notebook.</p>
+    <p>Create a project, run one command, open a notebook.</p>
     <p class="cta center">
       <a class="btn primary" href="https://github.com/nlauchande/gradflo">Get gradflo on GitHub</a>
       <a class="btn" href="https://github.com/nlauchande/gradflo/issues">Report an issue</a>

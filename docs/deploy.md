@@ -1,6 +1,6 @@
 # Moving off your laptop
 
-The local setup is `uv run start.py`. This page covers what to do when one machine is no longer enough. Three things can move, and they move independently.
+The local setup is `uv run gradflo start` inside your project. This page covers what to do when one machine is no longer enough. Three things can move, and they move independently.
 
 ## 1. Tracking: log to a shared MLflow server
 
@@ -10,7 +10,7 @@ Set the server's address in `.env`:
 MLFLOW_TRACKING_URI=https://mlflow.example.com
 ```
 
-`uv run start.py` then skips the local MLflow server and JupyterLab logs to the remote one. Notebooks and scripts do not change. If the server needs a login, also set `MLFLOW_TRACKING_USERNAME` and `MLFLOW_TRACKING_PASSWORD`.
+`uv run gradflo start` then skips the local MLflow server and JupyterLab logs to the remote one. Notebooks and scripts do not change. If the server needs a login, also set `MLFLOW_TRACKING_USERNAME` and `MLFLOW_TRACKING_PASSWORD`.
 
 Runs already recorded in the local `.gradflo/` store stay there. They are not copied to the remote server.
 
@@ -27,35 +27,31 @@ MLFLOW_TRACKING_URI=arn:aws:sagemaker:<region>:<account>:mlflow-tracking-server/
 AWS_DEFAULT_REGION=<region>
 ```
 
-AWS credentials are read the usual way (environment, `aws configure` or an IAM role). This path is documented from the MLflow and AWS instructions and has not been exercised from this repo.
+AWS credentials are read the usual way (environment, `aws configure` or an IAM role). This path is documented from the MLflow and AWS instructions and has not been exercised by gradflo's tests.
 
 ## 2. Training: run the same script somewhere bigger
 
-Each template's `train.py` is a plain script, and `uv.lock` pins the environment, so a run on another machine uses the same library versions as your laptop.
+Your project's `train.py` is a plain script, and `uv.lock` pins the environment, so a run on another machine uses the same library versions as your laptop. Commit `uv.lock` and push your project to your own git remote first.
 
 On any Linux server:
 
 ```bash
-git clone https://github.com/nlauchande/gradflo
-cd gradflo
-MLFLOW_TRACKING_URI=https://mlflow.example.com uv run templates/regression/train.py
+git clone https://github.com/<you>/my-project
+cd my-project
+MLFLOW_TRACKING_URI=https://mlflow.example.com uv run train.py
 ```
 
-As a container, for a job runner, Kubernetes or a SageMaker training job:
+As a container, for a job runner, Kubernetes or a SageMaker training job, use the `Dockerfile` in your project:
 
 ```bash
-docker build -t gradflo .
+docker build -t my-project .
 ```
 
 ```bash
-docker run --rm -e MLFLOW_TRACKING_URI=https://mlflow.example.com gradflo python templates/regression/train.py
+docker run --rm -e MLFLOW_TRACKING_URI=https://mlflow.example.com my-project
 ```
 
-The image holds the base environment. Add optional libraries at build time:
-
-```bash
-docker build --build-arg EXTRAS="--extra server --extra vision" -t gradflo .
-```
+The image holds everything in your `pyproject.toml`, plus the `server` group (the Postgres and S3 drivers the MLflow server needs). The image and the compose stack below are built from the project's files but have not been built in gradflo's tests.
 
 ## 3. Serving: deploy the trained model with `gradflo deploy`
 
@@ -66,7 +62,7 @@ Every template logs its model in MLflow's standard format. `gradflo deploy` take
 | `realtime` | an HTTP scoring server on `127.0.0.1` | a SageMaker real-time endpoint |
 | `batch` | scores a CSV, Parquet or JSON file and writes a CSV | a SageMaker batch transform job |
 
-It reads models from `MLFLOW_TRACKING_URI`, or from the local gradflo server (`uv run start.py`) when that is not set. Pass `--tracking-uri` to choose another.
+It reads models from `MLFLOW_TRACKING_URI`, or from the local gradflo server (`uv run gradflo start`) when that is not set. Pass `--tracking-uri` to choose another.
 
 ### Locally
 
@@ -86,7 +82,7 @@ curl http://127.0.0.1:5050/invocations -H 'Content-Type: application/json' \
 
 `gradflo` hands the request to MLflow's SageMaker support (`mlflow.deployments` for endpoints, `mlflow.sagemaker.deploy_transform_job` for batch), so the AWS setup is MLflow's:
 
-1. Install the AWS client: `uv sync --extra server`.
+1. Install the AWS client: `uv add 'gradflo[server]'`.
 2. Push MLflow's serving image to ECR once: `uv run mlflow sagemaker build-and-push-container`.
 3. Have AWS credentials and a SageMaker execution role.
 
@@ -119,7 +115,7 @@ mlflow models build-docker -m runs:/<run-id>/model -n my-model
 
 ## The whole stack in containers
 
-`compose.yaml` runs JupyterLab, MLflow and Postgres from the same `uv.lock`. Use it on a server, or locally if you prefer containers.
+The `compose.yaml` in your project runs JupyterLab, MLflow and Postgres from the same `uv.lock`. Use it on a server, or locally if you prefer containers.
 
 ```bash
 cp .env.example .env
