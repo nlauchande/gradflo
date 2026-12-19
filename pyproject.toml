@@ -1,11 +1,22 @@
 [project]
 name = "gradflo"
-version = "0.4.0"
+version = "0.1.0"
 description = "A one-command local machine learning environment: JupyterLab, MLflow and starter templates."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
+authors = [{ name = "Natu Lauchande" }]
+keywords = ["machine-learning", "mlflow", "jupyterlab", "mlops", "templates"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 # The libraries every gradflo project gets.
 dependencies = [
     "ipywidgets>=8.1.9",
@@ -25,6 +36,12 @@ vision = ["torch", "torchvision"]
 llm = ["openai"]
 # Drivers the MLflow server needs for Postgres and S3, and for SageMaker.
 server = ["boto3", "psycopg[binary]"]
+
+[project.urls]
+Homepage = "https://nlauchande.github.io/gradflo/"
+Repository = "https://github.com/nlauchande/gradflo"
+Issues = "https://github.com/nlauchande/gradflo/issues"
+Releases = "https://github.com/nlauchande/gradflo/releases"
 
 [project.scripts]
 gradflo = "gradflo.cli:main"
