@@ -9,7 +9,8 @@ One interface, two targets:
 
 This module is a thin layer over MLflow's own deployment support. The
 SageMaker paths call `mlflow.deployments` and `mlflow.sagemaker`; nothing here
-talks to AWS directly.
+talks to AWS directly. AWS and MLflow errors are turned into messages that say
+what to do next.
 """
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ import sys
 import time
 import urllib.error
 import urllib.request
+import uuid
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -63,6 +66,10 @@ class DeploySpec:
     bucket: str | None = None
     wait: bool = True
     extra: dict = field(default_factory=dict)
+    # SageMaker never lets a transform job name be used twice, so default
+    # batch names end in the time the command was run (UTC) and a random tail.
+    stamp: str = field(default_factory=lambda: (
+        f"{time.strftime('%Y%m%d-%H%M%S', time.gmtime())}-{uuid.uuid4().hex[:4]}"))
 
     @property
     def model_uri(self) -> str:
@@ -70,7 +77,8 @@ class DeploySpec:
 
     @property
     def deployment_name(self) -> str:
-        return self.name or default_name(self.run, self.mode)
+        unique = self.target == "sagemaker" and self.mode == "batch"
+        return self.name or default_name(self.run, self.mode, self.stamp if unique else None)
 
 
 def model_uri(run: str, artifact_path: str = "model") -> str:
@@ -85,12 +93,16 @@ def model_uri(run: str, artifact_path: str = "model") -> str:
     return run
 
 
-def default_name(run: str, mode: str) -> str:
-    """A SageMaker-safe name: letters, digits and hyphens, at most 63 chars."""
+def default_name(run: str, mode: str, stamp: str | None = None) -> str:
+    """A SageMaker-safe name: letters, digits and hyphens, at most 63 chars.
+
+    `stamp`, when given, is kept whole at the end to make the name unique.
+    """
     stem = _RUN_ID.match(run.strip()) and run.strip()[:8] or run
     stem = re.sub(r"^[a-z]+:/+", "", stem)
     slug = re.sub(r"[^A-Za-z0-9]+", "-", stem).strip("-").lower() or "model"
-    return f"gradflo-{mode}-{slug}"[:63].rstrip("-")
+    suffix = f"-{stamp}" if stamp else ""
+    return f"gradflo-{mode}-{slug}"[:63 - len(suffix)].rstrip("-") + suffix
 
 
 def validate(spec: DeploySpec) -> None:
@@ -119,6 +131,7 @@ def sagemaker_config(spec: DeploySpec) -> dict:
         "instance_type": spec.instance_type,
         "instance_count": spec.instance_count,
         "synchronous": spec.wait,
+        **_keep_resources_unless_waiting(spec),
     }
     for key, value in (("execution_role_arn", spec.execution_role_arn),
                        ("image_url", spec.image_url), ("bucket", spec.bucket)):
@@ -126,6 +139,13 @@ def sagemaker_config(spec: DeploySpec) -> dict:
             config[key] = value
     config.update(spec.extra)
     return config
+
+
+def _keep_resources_unless_waiting(spec: DeploySpec) -> dict:
+    """MLflow tidies up superseded models and uploads once an operation is
+    done, so it refuses to start one it will not wait for unless told to keep
+    them (`archive`)."""
+    return {} if spec.wait else {"archive": True}
 
 
 def transform_job_kwargs(spec: DeploySpec) -> dict:
@@ -144,6 +164,7 @@ def transform_job_kwargs(spec: DeploySpec) -> dict:
         "instance_type": spec.instance_type,
         "instance_count": spec.instance_count,
         "synchronous": spec.wait,
+        **_keep_resources_unless_waiting(spec),
     }
     for key, value in (("execution_role_arn", spec.execution_role_arn),
                        ("image_url", spec.image_url), ("bucket", spec.bucket)):
@@ -184,6 +205,7 @@ def describe(spec: DeploySpec) -> str:
                      f"'sagemaker:/{spec.region}').create_deployment(...)")
         lines += [f"  {k} = {v!r}" for k, v in sagemaker_config(spec).items()]
     else:
+        lines.append(f"job       {spec.deployment_name}")
         lines.append("call      mlflow.sagemaker.deploy_transform_job(...)")
         lines += [f"  {k} = {v!r}" for k, v in transform_job_kwargs(spec).items()
                   if k != "model_uri"]
@@ -257,16 +279,61 @@ def predict_batch_local(spec: DeploySpec) -> Path:
 # ------------------------------------------------------------- sagemaker ---
 
 
-def deploy_sagemaker_realtime(spec: DeploySpec) -> dict:
-    from mlflow.deployments import get_deploy_client
+@contextmanager
+def _sagemaker_errors(spec: DeploySpec):
+    """Turn the failures a first SageMaker deployment usually hits into `DeployError`s."""
+    try:
+        import boto3  # noqa: F401
+        from botocore import exceptions as aws
+    except ImportError as exc:
+        raise DeployError(
+            "SageMaker needs the AWS client. Install it with:  uv sync --extra server") from exc
+    from mlflow.exceptions import MlflowException
 
-    client = get_deploy_client(f"sagemaker:/{spec.region}")
-    return client.create_deployment(
-        name=spec.deployment_name, model_uri=spec.model_uri, config=sagemaker_config(spec)
-    )
+    name = spec.deployment_name
+    try:
+        yield
+    except aws.NoCredentialsError as exc:
+        raise DeployError(
+            "No AWS credentials found. Set AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY, "
+            "run `aws configure`, or use an IAM role.") from exc
+    except aws.ClientError as exc:
+        error = exc.response.get("Error", {})
+        if error.get("Code") == "RepositoryNotFoundException":
+            raise DeployError(
+                f"MLflow's serving image is not in ECR in {spec.region}. Push it once with "
+                "`uv run mlflow sagemaker build-and-push-container`, or pass --image-url.") from exc
+        if exc.operation_name == "GetRole" and not spec.execution_role_arn:
+            raise DeployError(
+                "Could not work out which IAM role SageMaker should run as. "
+                "Pass --execution-role-arn arn:aws:iam::<account>:role/<role>.") from exc
+        raise DeployError(
+            f"AWS refused {exc.operation_name}: {error.get('Message') or exc}") from exc
+    except aws.BotoCoreError as exc:
+        raise DeployError(f"Could not reach AWS: {exc}") from exc
+    except MlflowException as exc:
+        if "already exists" in exc.message and spec.mode == "realtime":
+            raise DeployError(
+                f"An endpoint called {name} already exists in {spec.region}. Pass --name to "
+                "create another, or delete that endpoint first.") from exc
+        if "already exists" in exc.message:
+            raise DeployError(
+                f"A transform job called {name} already exists in {spec.region}, and SageMaker "
+                "never reuses a job name. Pass a different --name.") from exc
+        raise DeployError(exc.message) from exc
+
+
+def deploy_sagemaker_realtime(spec: DeploySpec) -> dict:
+    with _sagemaker_errors(spec):
+        from mlflow.deployments import get_deploy_client
+
+        client = get_deploy_client(f"sagemaker:/{spec.region}")
+        return client.create_deployment(
+            name=spec.deployment_name, model_uri=spec.model_uri, config=sagemaker_config(spec))
 
 
 def deploy_sagemaker_batch(spec: DeploySpec) -> None:
-    import mlflow.sagemaker
+    with _sagemaker_errors(spec):
+        import mlflow.sagemaker
 
-    mlflow.sagemaker.deploy_transform_job(**transform_job_kwargs(spec))
+        mlflow.sagemaker.deploy_transform_job(**transform_job_kwargs(spec))

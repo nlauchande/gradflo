@@ -99,7 +99,15 @@ uv run gradflo deploy <run-id> --mode batch --target sagemaker \
   --region eu-west-1 --execution-role-arn arn:aws:iam::<account>:role/<role>
 ```
 
-Add `--dry-run` to print the endpoint or job name and every setting without calling AWS. `--instance-type`, `--instance-count`, `--image-url`, `--bucket` and `--no-wait` are also available; see `uv run gradflo deploy --help`. The SageMaker paths are covered by tests at MLflow's boundary and have not yet been run against a real AWS account.
+Add `--dry-run` to print the endpoint or job name and every setting without calling AWS. `--instance-type`, `--instance-count`, `--image-url`, `--bucket` and `--no-wait` are also available; see `uv run gradflo deploy --help`.
+
+Things to know:
+
+- **Names.** An endpoint is called `gradflo-realtime-<run>` unless you pass `--name`. Deploying the same run again is refused while that endpoint exists: pass `--name` or delete the endpoint first. A batch job gets a new name every time (`gradflo-batch-<run>-<time>`), because SageMaker never reuses a job name.
+- **Clean-up.** A batch job that gradflo waits for removes its temporary SageMaker model and uploaded model files when it finishes. With `--no-wait` they are kept, and an endpoint keeps its model and files for as long as it exists. gradflo does not delete endpoints; an endpoint is billed until you delete it in AWS.
+- **If it stops early.** A missing serving image, execution role, AWS client or credentials each give a one-line message that says what to do.
+
+How this is tested: the SageMaker modes run in the test suite against [moto](https://docs.getmoto.org), an emulator of SageMaker, S3, ECR, IAM and STS, so the requests are ones AWS accepts and the right resources are created. The emulator starts no containers. Predictions from a live endpoint or transform job have not yet been checked on a real AWS account.
 
 ### Without gradflo
 

@@ -1,5 +1,6 @@
-"""Tests for `gradflo deploy`. They need no cloud credentials and make no AWS calls:
-local modes run for real, SageMaker modes are checked at MLflow's boundary."""
+"""Tests for `gradflo deploy` that need no AWS client at all: naming, validation,
+the local modes (run for real) and what a SageMaker deployment would be asked to do.
+The SageMaker modes themselves run against an emulator in test_deploy_sagemaker.py."""
 
 from __future__ import annotations
 
@@ -11,8 +12,6 @@ import urllib.request
 import mlflow
 import pandas as pd
 import pytest
-from sklearn.datasets import load_diabetes
-from sklearn.linear_model import Ridge
 
 from gradflo import cli
 from gradflo import deploy as d
@@ -29,19 +28,6 @@ def no_aws(monkeypatch):
     monkeypatch.setenv("MLFLOW_DISABLE_TELEMETRY", "true")
     monkeypatch.setitem(sys.modules, "boto3", None)  # `import boto3` raises ImportError
     monkeypatch.setitem(sys.modules, "botocore", None)
-
-
-@pytest.fixture(scope="module")
-def trained(tmp_path_factory):
-    """A small model logged to a throwaway MLflow store: (tracking_uri, run_id, X)."""
-    root = tmp_path_factory.mktemp("mlflow")
-    uri = f"sqlite:///{(root / 'mlflow.db').as_posix()}"
-    mlflow.set_tracking_uri(uri)
-    exp = mlflow.create_experiment("gradflo-test", artifact_location=(root / "artifacts").as_uri())
-    X, y = load_diabetes(return_X_y=True, as_frame=True)
-    with mlflow.start_run(experiment_id=exp) as run:
-        mlflow.sklearn.log_model(Ridge().fit(X, y), name="model", input_example=X.head(3))
-    return uri, run.info.run_id, X
 
 
 def free_port() -> int:
@@ -69,6 +55,20 @@ def test_default_name_is_sagemaker_safe():
     assert name == "gradflo-realtime-my-churn-model-12"
     assert d.default_name("0123456789abcdef0123456789abcdef", "batch") == "gradflo-batch-01234567"
     assert len(d.default_name("x" * 200, "batch")) <= 63
+    stamped = d.default_name("x" * 200, "batch", "20261219-062251-aa1e")
+    assert len(stamped) <= 63 and stamped.endswith("-20261219-062251-aa1e")
+
+
+def test_sagemaker_batch_names_are_never_reused():
+    """SageMaker refuses a transform job name it has seen before."""
+    def spec():
+        return d.DeploySpec(run="r", mode="batch", target="sagemaker",
+                            input="s3://b/in/", output="s3://b/out/")
+    one, two = spec(), spec()
+    assert one.deployment_name != two.deployment_name
+    assert one.deployment_name == one.deployment_name  # stable within one command
+    assert d.DeploySpec(run="r", mode="realtime", target="sagemaker").deployment_name \
+        == "gradflo-realtime-r"  # an endpoint keeps its name, so it can be found again
 
 
 # ------------------------------------------------------------ validation ---
@@ -128,59 +128,46 @@ def test_local_realtime_serves_predictions(trained, monkeypatch):
 # ------------------------------------------------------------- sagemaker ---
 
 
-def test_sagemaker_realtime_calls_mlflow_client(monkeypatch):
-    calls = {}
-
-    class FakeClient:
-        def create_deployment(self, **kwargs):
-            calls["create"] = kwargs
-            return {"name": kwargs["name"]}
-
-    def fake_get_deploy_client(target):
-        calls["target"] = target
-        return FakeClient()
-
-    import mlflow.deployments
-    monkeypatch.setattr(mlflow.deployments, "get_deploy_client", fake_get_deploy_client)
-
-    code = cli.main([
-        "deploy", "models:/churn/3", "--mode", "realtime", "--target", "sagemaker",
-        "--region", "eu-west-1", "--instance-type", "ml.c5.xlarge", "--instance-count", "2",
-        "--execution-role-arn", "arn:aws:iam::123:role/sm", "--tracking-uri", "sqlite:///:memory:",
-    ])
-
-    assert code == 0
-    assert calls["target"] == "sagemaker:/eu-west-1"
-    assert calls["create"] == {
-        "name": "gradflo-realtime-churn-3",
-        "model_uri": "models:/churn/3",
-        "config": {"region_name": "eu-west-1", "instance_type": "ml.c5.xlarge",
-                   "instance_count": 2, "synchronous": True,
-                   "execution_role_arn": "arn:aws:iam::123:role/sm"},
-    }
+def test_sagemaker_realtime_settings():
+    spec = d.DeploySpec(run="models:/churn/3", mode="realtime", target="sagemaker",
+                        region="eu-west-1", instance_type="ml.c5.xlarge", instance_count=2,
+                        execution_role_arn="arn:aws:iam::123:role/sm")
+    assert spec.deployment_name == "gradflo-realtime-churn-3"
+    assert d.sagemaker_config(spec) == {
+        "region_name": "eu-west-1", "instance_type": "ml.c5.xlarge", "instance_count": 2,
+        "synchronous": True, "execution_role_arn": "arn:aws:iam::123:role/sm"}
 
 
-def test_sagemaker_batch_calls_transform_job(monkeypatch):
-    calls = {}
-    import mlflow.sagemaker
-    monkeypatch.setattr(mlflow.sagemaker, "deploy_transform_job",
-                        lambda **kwargs: calls.update(kwargs))
-
+def test_sagemaker_batch_settings():
     run_id = "0123456789abcdef0123456789abcdef"
-    code = cli.main([
-        "deploy", run_id, "--mode", "batch", "--target", "sagemaker",
-        "--input", "s3://bucket/in/", "--output", "s3://bucket/out/", "--no-wait",
-        "--tracking-uri", "sqlite:///:memory:",
-    ])
+    spec = d.DeploySpec(run=run_id, mode="batch", target="sagemaker",
+                        input="s3://bucket/in/", output="s3://bucket/out/")
+    kwargs = d.transform_job_kwargs(spec)
+    assert kwargs["job_name"] == spec.deployment_name
+    assert kwargs["job_name"].startswith("gradflo-batch-01234567-")
+    assert kwargs["model_uri"] == f"runs:/{run_id}/model"
+    assert kwargs["s3_input_uri"] == "s3://bucket/in/"
+    assert kwargs["s3_output_path"] == "s3://bucket/out/"
+    assert kwargs["content_type"] == "text/csv"
+    assert kwargs["region_name"] == d.DEFAULT_REGION
+    assert kwargs["synchronous"] is True and "archive" not in kwargs
 
-    assert code == 0
-    assert calls["job_name"] == "gradflo-batch-01234567"
-    assert calls["model_uri"] == f"runs:/{run_id}/model"
-    assert calls["s3_input_uri"] == "s3://bucket/in/"
-    assert calls["s3_output_path"] == "s3://bucket/out/"
-    assert calls["content_type"] == "text/csv"
-    assert calls["synchronous"] is False
-    assert calls["region_name"] == d.DEFAULT_REGION
+
+@pytest.mark.parametrize("settings", [d.sagemaker_config, d.transform_job_kwargs])
+def test_not_waiting_keeps_the_uploaded_model(settings):
+    """MLflow refuses to start an operation it will not wait for unless told to keep
+    (`archive`) what it would otherwise tidy up at the end."""
+    spec = d.DeploySpec(run="r", mode="batch", target="sagemaker", wait=False,
+                        input="s3://b/in/", output="s3://b/out/")
+    assert settings(spec)["synchronous"] is False
+    assert settings(spec)["archive"] is True
+
+
+def test_sagemaker_without_the_aws_client_says_how_to_install_it(capsys):
+    code = cli.main(["deploy", "models:/churn/3", "--mode", "realtime", "--target", "sagemaker",
+                     "--tracking-uri", "sqlite:///:memory:"])
+    assert code == 2
+    assert "uv sync --extra server" in capsys.readouterr().err
 
 
 def test_dry_run_calls_nothing(monkeypatch, capsys):
