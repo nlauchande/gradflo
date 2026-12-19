@@ -183,6 +183,24 @@ def migrate_state() -> None:
               flush=True)
 
 
+def migrate_experiments(tracking_uri: str) -> None:
+    """Rename experiments from before the rename, so old and new runs stay together."""
+    try:
+        found = api(tracking_uri, "experiments/search",
+                    {"max_results": 1000, "view_type": "ALL"}).get("experiments", [])
+        names = {e["name"] for e in found}
+        for experiment in found:
+            old = experiment["name"]
+            new = "gradflo-" + old.removeprefix("gradflow-")
+            if (old.startswith("gradflow-") and new not in names
+                    and experiment.get("lifecycle_stage") == "active"):
+                api(tracking_uri, "experiments/update",
+                    {"experiment_id": experiment["experiment_id"], "new_name": new})
+                print(f"Renamed experiment {old} to {new}.", flush=True)
+    except (OSError, ValueError, KeyError) as error:  # never block startup on this
+        print(f"Could not rename the old experiments: {error}", flush=True)
+
+
 def jupyter_token(state: Path) -> str:
     """A login token that stays the same between restarts."""
     if os.environ.get("JUPYTER_TOKEN"):
@@ -223,6 +241,7 @@ def cmd_up(args: argparse.Namespace) -> int:
             print("Starting MLflow ...", flush=True)
             port = int(env.get("MLFLOW_PORT", "5001"))
             mlflow_proc, tracking_uri, mlflow_log = start_mlflow(STATE, port, env)
+            migrate_experiments(tracking_uri)
             env["MLFLOW_TRACKING_URI"] = tracking_uri
 
         print("Starting JupyterLab ...", flush=True)
