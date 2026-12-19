@@ -145,7 +145,5 @@ mlruns
 
 # gradflo local state (MLflow database, artifacts, logs)
 .gradflo/
-# the same folder under its name before the rename
-.gradflow/
 # datasets downloaded by the templates
 data/
