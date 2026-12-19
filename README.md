@@ -80,4 +80,4 @@ Nothing in the templates is tied to your machine. Three things can move, indepen
 
 ## Licence
 
-AGPL-3.0. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
