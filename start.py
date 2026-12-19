@@ -213,7 +213,6 @@ def cmd_up(args: argparse.Namespace) -> int:
             print("Starting MLflow ...", flush=True)
             port = int(env.get("MLFLOW_PORT", "5001"))
             mlflow_proc, tracking_uri, mlflow_log = start_mlflow(STATE, port, env)
-            migrate_experiments(tracking_uri)
             env["MLFLOW_TRACKING_URI"] = tracking_uri
 
         print("Starting JupyterLab ...", flush=True)

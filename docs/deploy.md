@@ -133,7 +133,7 @@ docker compose up --build
 
 JupyterLab is on port 8888 and MLflow on port 5001, both bound to `127.0.0.1`.
 
-By default the database and the models live in Docker volumes on that machine. The volumes are named `gradflow_postgres-data` and `gradflow_mlflow-artifacts`, the names from before the project was renamed, so a machine that already ran the stack keeps its data. To make them durable, point the stack at a managed Postgres and a bucket in `.env`:
+By default the database and the models live in Docker volumes on that machine. To make them durable, point the stack at a managed Postgres and a bucket in `.env`:
 
 ```bash
 MLFLOW_BACKEND_STORE_URI=postgresql://user:password@host:5432/mlflow

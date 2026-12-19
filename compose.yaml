@@ -87,9 +87,5 @@ services:
         condition: service_healthy
 
 volumes:
-  # The names are fixed to the ones from before the project was renamed, so a
-  # machine that already ran this stack keeps its database and models.
   postgres-data:
-    name: gradflow_postgres-data
   mlflow-artifacts:
-    name: gradflow_mlflow-artifacts
