@@ -63,7 +63,8 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--image-url", help="ECR image from `mlflow sagemaker build-and-push-container`")
     g.add_argument("--bucket", help="S3 bucket for the model artifacts")
     g.add_argument("--no-wait", dest="wait", action="store_false",
-                   help="return once SageMaker has accepted the request")
+                   help="return once SageMaker has accepted the request; the uploaded "
+                        "model files are then kept, not tidied up")
     return parser
 
 

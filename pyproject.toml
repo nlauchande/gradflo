@@ -30,7 +30,10 @@ server = ["boto3", "psycopg[binary]"]
 gradflo = "gradflo.cli:main"
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "moto[ecr,iam,s3,sagemaker,sts]>=5.2.7",
+    "pytest",
+]
 
 [build-system]
 requires = ["uv_build>=0.11,<0.12"]
