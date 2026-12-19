@@ -21,4 +21,10 @@ jobs:
       - name: Test the gradflo command
         run: uv run pytest -q
       - name: Run the templates end to end
-        run: uv run start.py check
+        run: uv run gradflo check
+      - name: Create a project and check it from the inside
+        shell: bash
+        run: |
+          uv run gradflo new "$RUNNER_TEMP/demo-project" --template regression
+          cd "$RUNNER_TEMP/demo-project"
+          uv run gradflo check

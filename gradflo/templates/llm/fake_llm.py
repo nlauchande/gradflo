@@ -1,7 +1,7 @@
 """A stand-in for a language model, for testing only.
 
 It speaks just enough of the OpenAI chat API for this template and answers
-by looking for keywords, so `uv run start.py check` can exercise the tracing
+by looking for keywords, so `gradflo check` can exercise the tracing
 and evaluation code without downloading a model. To try it by hand:
 
     python fake_llm.py --port 5201

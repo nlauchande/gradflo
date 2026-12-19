@@ -1,11 +1,11 @@
 """Computer vision template: classify images with a small CNN.
 
 Data: FashionMNIST (70,000 greyscale 28x28 pictures of clothing, 10 classes),
-downloaded on first use to `data/` at the top of the repo (about 30 MB). To
+downloaded on first use to `data/` next to this file (about 30 MB). To
 use your own images, change `load_data`, `CLASS_NAMES` and the first layer of
 `SmallCNN`.
 
-Needs the vision extra:  uv sync --extra vision
+Needs PyTorch, which a project created from this template already has.
 
     python train.py
     python train.py --epochs 5 --lr 0.0005
@@ -26,8 +26,8 @@ from torchvision import datasets, transforms
 EXPERIMENT = "gradflo-vision"
 CLASS_NAMES = ["T-shirt/top", "Trouser", "Pullover", "Dress", "Coat",
                "Sandal", "Shirt", "Sneaker", "Bag", "Ankle boot"]
-DATA_DIR = Path(__file__).resolve().parents[2] / "data"
-# `uv run start.py check` sets this to keep the smoke test short.
+DATA_DIR = Path(__file__).resolve().parent / "data"
+# `gradflo check` sets this to keep the smoke test short.
 QUICK = bool(os.environ.get("GRADFLO_QUICK"))
 
 

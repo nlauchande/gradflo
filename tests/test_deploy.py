@@ -167,7 +167,7 @@ def test_sagemaker_without_the_aws_client_says_how_to_install_it(capsys):
     code = cli.main(["deploy", "models:/churn/3", "--mode", "realtime", "--target", "sagemaker",
                      "--tracking-uri", "sqlite:///:memory:"])
     assert code == 2
-    assert "uv sync --extra server" in capsys.readouterr().err
+    assert "gradflo[server]" in capsys.readouterr().err
 
 
 def test_dry_run_calls_nothing(monkeypatch, capsys):

@@ -287,7 +287,7 @@ def _sagemaker_errors(spec: DeploySpec):
         from botocore import exceptions as aws
     except ImportError as exc:
         raise DeployError(
-            "SageMaker needs the AWS client. Install it with:  uv sync --extra server") from exc
+            "SageMaker needs the AWS client. Install it with:  uv add 'gradflo[server]'") from exc
     from mlflow.exceptions import MlflowException
 
     name = spec.deployment_name

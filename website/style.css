@@ -53,6 +53,7 @@ h3 { font-size: 1.1rem; margin: 0 0 6px; letter-spacing: -.01em; }
 .code pre { margin: 0; padding: 20px 22px; overflow-x: auto; font-size: .92rem; line-height: 1.7; }
 .code .copy { position: absolute; top: 10px; right: 10px; }
 .code.wide { margin-top: 40px; }
+.code.long pre { padding-top: 46px; }
 .p { color: var(--accent-2); user-select: none; }
 .c { color: var(--term-dim); }
 .copy { font: 500 .78rem var(--sans); color: var(--term-fg); background: #ffffff1a; border: 1px solid #ffffff2e; border-radius: 7px; padding: 5px 11px; cursor: pointer; }
