@@ -2,6 +2,8 @@
 
 A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus four starter templates.
 
+Website: <https://nlauchande.github.io/gradflo/>
+
 ## Quickstart
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and nothing else. uv installs Python and every library for you.
