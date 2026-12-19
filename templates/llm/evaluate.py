@@ -28,7 +28,7 @@ import mlflow
 import openai
 import pandas as pd
 
-EXPERIMENT = "gradflow-llm"
+EXPERIMENT = "gradflo-llm"
 LABELS = ["billing", "technical", "account", "shipping"]
 DATA = Path(__file__).with_name("tickets.csv")
 

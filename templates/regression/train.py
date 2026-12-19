@@ -24,7 +24,7 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-EXPERIMENT = "gradflow-regression"
+EXPERIMENT = "gradflo-regression"
 # MLflow saves scikit-learn models in a format that only loads types it has
 # been told are safe. Tree-based models need this one allowed explicitly,
 # which is fine for models you trained yourself.

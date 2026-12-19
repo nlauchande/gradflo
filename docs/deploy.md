@@ -12,7 +12,7 @@ MLFLOW_TRACKING_URI=https://mlflow.example.com
 
 `uv run start.py` then skips the local MLflow server and JupyterLab logs to the remote one. Notebooks and scripts do not change. If the server needs a login, also set `MLFLOW_TRACKING_USERNAME` and `MLFLOW_TRACKING_PASSWORD`.
 
-Runs already recorded in the local `.gradflow/` store stay there. They are not copied to the remote server.
+Runs already recorded in the local `.gradflo/` store stay there. They are not copied to the remote server.
 
 ### SageMaker managed MLflow
 
@@ -36,25 +36,25 @@ Each template's `train.py` is a plain script, and `uv.lock` pins the environment
 On any Linux server:
 
 ```bash
-git clone https://github.com/nlauchande/gradflow
-cd gradflow
+git clone https://github.com/nlauchande/gradflo
+cd gradflo
 MLFLOW_TRACKING_URI=https://mlflow.example.com uv run templates/regression/train.py
 ```
 
 As a container, for a job runner, Kubernetes or a SageMaker training job:
 
 ```bash
-docker build -t gradflow .
+docker build -t gradflo .
 ```
 
 ```bash
-docker run --rm -e MLFLOW_TRACKING_URI=https://mlflow.example.com gradflow python templates/regression/train.py
+docker run --rm -e MLFLOW_TRACKING_URI=https://mlflow.example.com gradflo python templates/regression/train.py
 ```
 
 The image holds the base environment. Add optional libraries at build time:
 
 ```bash
-docker build --build-arg EXTRAS="--extra server --extra vision" -t gradflow .
+docker build --build-arg EXTRAS="--extra server --extra vision" -t gradflo .
 ```
 
 ## 3. Serving: deploy the trained model with `gradflo deploy`
@@ -66,7 +66,7 @@ Every template logs its model in MLflow's standard format. `gradflo deploy` take
 | `realtime` | an HTTP scoring server on `127.0.0.1` | a SageMaker real-time endpoint |
 | `batch` | scores a CSV, Parquet or JSON file and writes a CSV | a SageMaker batch transform job |
 
-It reads models from `MLFLOW_TRACKING_URI`, or from the local gradflow server (`uv run start.py`) when that is not set. Pass `--tracking-uri` to choose another.
+It reads models from `MLFLOW_TRACKING_URI`, or from the local gradflo server (`uv run start.py`) when that is not set. Pass `--tracking-uri` to choose another.
 
 ### Locally
 

@@ -30,7 +30,7 @@ from sklearn.preprocessing import StandardScaler
 # integers here are the predicted class labels, which are never missing.
 warnings.filterwarnings("ignore", message="Hint: Inferred schema contains integer")
 
-EXPERIMENT = "gradflow-classification"
+EXPERIMENT = "gradflo-classification"
 # MLflow saves scikit-learn models in a format that only loads types it has
 # been told are safe. Tree-based models need this one allowed explicitly,
 # which is fine for models you trained yourself.

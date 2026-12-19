@@ -40,7 +40,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help="model folder inside the run (default: model)")
     p.add_argument("--tracking-uri",
                    help="MLflow server (default: $MLFLOW_TRACKING_URI, else the local "
-                        "gradflow server on 127.0.0.1:$MLFLOW_PORT or 5001)")
+                        "gradflo server on 127.0.0.1:$MLFLOW_PORT or 5001)")
     p.add_argument("--dry-run", action="store_true",
                    help="print what would be deployed and stop")
 

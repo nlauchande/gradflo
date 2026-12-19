@@ -1,4 +1,4 @@
-# gradflow
+# gradflo
 
 A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus four starter templates.
 
@@ -7,8 +7,8 @@ A local machine learning environment that starts with one command: JupyterLab, M
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and nothing else. uv installs Python and every library for you.
 
 ```bash
-git clone https://github.com/nlauchande/gradflow
-cd gradflow
+git clone https://github.com/nlauchande/gradflo
+cd gradflo
 uv run start.py
 ```
 
@@ -59,8 +59,8 @@ To use a hosted API instead, copy `.env.example` to `.env` and set `LLM_BASE_URL
 |---|---|
 | Add a library | `uv add <name>`, then restart `uv run start.py` |
 | Change ports or other settings | Copy `.env.example` to `.env` and edit it |
-| Find your data | The MLflow database, models and logs are in `.gradflow/` |
-| Start again from nothing | Stop gradflow and delete `.gradflow/` |
+| Find your data | The MLflow database, models and logs are in `.gradflo/` |
+| Start again from nothing | Stop gradflo and delete `.gradflo/` |
 | Serve a trained model | `uv run gradflo deploy <run-id> --mode realtime` (see [`docs/deploy.md`](docs/deploy.md#3-serving-deploy-the-trained-model-with-gradflo-deploy)) |
 | Check that everything works | `uv run start.py check` runs every installed template against a temporary MLflow server |
 
