@@ -61,6 +61,7 @@ To use a hosted API instead, copy `.env.example` to `.env` and set `LLM_BASE_URL
 | Change ports or other settings | Copy `.env.example` to `.env` and edit it |
 | Find your data | The MLflow database, models and logs are in `.gradflow/` |
 | Start again from nothing | Stop gradflow and delete `.gradflow/` |
+| Serve a trained model | `uv run gradflo deploy <run-id> --mode realtime` (see [`docs/deploy.md`](docs/deploy.md#3-serving-deploy-the-trained-model-with-gradflo-deploy)) |
 | Check that everything works | `uv run start.py check` runs every installed template against a temporary MLflow server |
 
 XGBoost and LightGBM install the same way (`uv add xgboost`). On macOS they also need `brew install libomp`, which is why the templates use scikit-learn's own gradient boosting.
@@ -73,10 +74,10 @@ Nothing in the templates is tied to your machine. Three things can move, indepen
 
 - **Tracking**: set `MLFLOW_TRACKING_URI` in `.env` and everything logs to a remote MLflow server instead.
 - **Training**: the same `train.py` runs on a server with `uv run`, or in a container built from the `Dockerfile`.
-- **Serving**: every template saves its model in MLflow's standard format, which MLflow can serve or package.
+- **Serving**: `uv run gradflo deploy <run-id> --mode realtime|batch` serves a model or scores a file locally, and with `--target sagemaker` creates a SageMaker endpoint or batch transform job.
 
 [`docs/deploy.md`](docs/deploy.md) has the details, including the container setup (`compose.yaml`) and SageMaker.
 
 ## Licence
 
-AGPL-3.0. See [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).

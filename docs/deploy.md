@@ -57,19 +57,57 @@ The image holds the base environment. Add optional libraries at build time:
 docker build --build-arg EXTRAS="--extra server --extra vision" -t gradflow .
 ```
 
-## 3. Serving: use the trained model
+## 3. Serving: deploy the trained model with `gradflo deploy`
 
-Every template logs its model in MLflow's standard format. With a run ID from the MLflow UI:
+Every template logs its model in MLflow's standard format. `gradflo deploy` takes a run ID from the MLflow UI (or any model URI, such as `models:/<name>/<version>`) and deploys it in one of two modes, with the same flags locally and on SageMaker.
+
+| `--mode` | `--target local` (the default) | `--target sagemaker` |
+|---|---|---|
+| `realtime` | an HTTP scoring server on `127.0.0.1` | a SageMaker real-time endpoint |
+| `batch` | scores a CSV, Parquet or JSON file and writes a CSV | a SageMaker batch transform job |
+
+It reads models from `MLFLOW_TRACKING_URI`, or from the local gradflow server (`uv run start.py`) when that is not set. Pass `--tracking-uri` to choose another.
+
+### Locally
 
 ```bash
-mlflow models serve -m runs:/<run-id>/model --port 8000 --env-manager local
+uv run gradflo deploy <run-id> --mode realtime            # serves on http://127.0.0.1:5050/invocations
+uv run gradflo deploy <run-id> --mode batch --input rows.csv   # writes rows.predictions.csv
 ```
+
+The real-time server takes the same JSON as MLflow's scoring server:
+
+```bash
+curl http://127.0.0.1:5050/invocations -H 'Content-Type: application/json' \
+  -d '{"dataframe_split": {"columns": ["age", "sex", ...], "data": [[0.03, 0.05, ...]]}}'
+```
+
+### On SageMaker
+
+`gradflo` hands the request to MLflow's SageMaker support (`mlflow.deployments` for endpoints, `mlflow.sagemaker.deploy_transform_job` for batch), so the AWS setup is MLflow's:
+
+1. Install the AWS client: `uv sync --extra server`.
+2. Push MLflow's serving image to ECR once: `uv run mlflow sagemaker build-and-push-container`.
+3. Have AWS credentials and a SageMaker execution role.
+
+```bash
+uv run gradflo deploy <run-id> --mode realtime --target sagemaker \
+  --region eu-west-1 --execution-role-arn arn:aws:iam::<account>:role/<role>
+
+uv run gradflo deploy <run-id> --mode batch --target sagemaker \
+  --input s3://my-bucket/scoring/in/ --output s3://my-bucket/scoring/out/ \
+  --region eu-west-1 --execution-role-arn arn:aws:iam::<account>:role/<role>
+```
+
+Add `--dry-run` to print the endpoint or job name and every setting without calling AWS. `--instance-type`, `--instance-count`, `--image-url`, `--bucket` and `--no-wait` are also available; see `uv run gradflo deploy --help`. The SageMaker paths are covered by tests at MLflow's boundary and have not yet been run against a real AWS account.
+
+### Without gradflo
+
+The same model also works with MLflow's own commands, for example to build a container image you can run anywhere:
 
 ```bash
 mlflow models build-docker -m runs:/<run-id>/model -n my-model
 ```
-
-The first serves the model over HTTP from your environment. The second builds a container image you can run anywhere. `mlflow deployments` can deploy the same model to SageMaker.
 
 ## The whole stack in containers
 

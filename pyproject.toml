@@ -1,9 +1,11 @@
 [project]
 name = "gradflow"
-version = "0.2.0"
+version = "0.3.0"
 description = "A one-command local machine learning environment: JupyterLab, MLflow and starter templates."
 readme = "README.md"
 requires-python = ">=3.12"
+license = "MIT"
+license-files = ["LICENSE"]
 # The base environment. Add a library with `uv add <name>`.
 dependencies = [
     "ipywidgets>=8.1.9",
@@ -24,6 +26,20 @@ llm = ["openai"]
 # Drivers the MLflow server needs for Postgres and S3 (used by the Dockerfile).
 server = ["boto3", "psycopg[binary]"]
 
-[tool.uv]
-# This repo is an environment, not an installable package.
-package = false
+[project.scripts]
+gradflo = "gradflo.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+# The environment is the repo; the `gradflo` command is the only package in it.
+module-name = "gradflo"
+module-root = ""
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
