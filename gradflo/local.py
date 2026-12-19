@@ -1,11 +1,11 @@
-#!/usr/bin/env python3
-"""gradflo launcher.
+"""The local environment: `gradflo start` and `gradflo check`.
 
-    uv run start.py          start MLflow and JupyterLab, wired together
-    uv run start.py check    smoke-test the environment and the templates
+    gradflo start    start MLflow and JupyterLab, wired together
+    gradflo check    run the project's scripts and notebooks as a smoke test
 
-Settings come from the environment or an optional `.env` file (see
-`.env.example`). This file uses only the standard library.
+Both work on the project in the current directory. Settings come from the
+environment or the project's optional `.env` file (see `.env.example`). This
+module uses only the standard library.
 """
 
 from __future__ import annotations
@@ -26,24 +26,34 @@ import urllib.request
 import webbrowser
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-STATE = ROOT / ".gradflo"
-TEMPLATES = ROOT / "templates"
 HOST = "127.0.0.1"
 WINDOWS = os.name == "nt"
 
 # Talk to the local servers directly, even if the machine has an HTTP proxy set.
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
-# Templates that need an optional extra: template name -> (module, extra).
-OPTIONAL = {"vision": ("torch", "vision"), "llm": ("openai", "llm")}
+# Scripts a template can have, and the module each optional template needs.
+SCRIPTS = ("train.py", "evaluate.py")
+OPTIONAL = {"vision": "torch", "llm": "openai"}
+# Folders `gradflo check` never looks into.
+SKIP_DIRS = {"node_modules", "site-packages", "__pycache__", "build", "dist"}
 
 
 # --------------------------------------------------------------- helpers ---
 
 
+def project_root(start: Path | None = None) -> Path:
+    """The project the command was run in: the nearest folder, from the current
+    one upwards, that has a `pyproject.toml`. Otherwise the current folder."""
+    here = (start or Path.cwd()).resolve()
+    for folder in (here, *here.parents):
+        if (folder / "pyproject.toml").is_file():
+            return folder
+    return here
+
+
 def child_env() -> dict[str, str]:
-    """The environment for everything start.py launches."""
+    """The environment for everything gradflo launches."""
     env = os.environ.copy()
     # Notebooks and scripts must reach the local MLflow server directly,
     # even on a machine that sends other traffic through an HTTP proxy.
@@ -82,7 +92,7 @@ def free_port(preferred: int) -> int:
     sys.exit(f"No free port found in {preferred}-{preferred + 49}.")
 
 
-def spawn(cmd: list[str], log: Path, env: dict[str, str]) -> subprocess.Popen:
+def spawn(cmd: list[str], log: Path, env: dict[str, str], cwd: Path) -> subprocess.Popen:
     """Start a background process in its own group, logging to a file."""
     log.parent.mkdir(parents=True, exist_ok=True)
     kwargs: dict = {}
@@ -93,7 +103,7 @@ def spawn(cmd: list[str], log: Path, env: dict[str, str]) -> subprocess.Popen:
     with log.open("ab") as out:
         return subprocess.Popen(
             cmd, stdout=out, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-            env=env, cwd=ROOT, **kwargs,
+            env=env, cwd=cwd, **kwargs,
         )
 
 
@@ -151,7 +161,7 @@ def wait_until_up(url: str, proc: subprocess.Popen, log: Path, name: str,
     sys.exit(f"{name} did not answer within {timeout:.0f}s. Last log lines:\n\n{tail(log)}")
 
 
-def start_mlflow(state: Path, preferred_port: int, env: dict[str, str],
+def start_mlflow(state: Path, preferred_port: int, env: dict[str, str], cwd: Path,
                  ) -> tuple[subprocess.Popen, str, Path]:
     """Start a local MLflow server that keeps its data under `state`."""
     state.mkdir(parents=True, exist_ok=True)
@@ -168,7 +178,7 @@ def start_mlflow(state: Path, preferred_port: int, env: dict[str, str],
             "--backend-store-uri", f"sqlite:///{(state / 'mlflow.db').as_posix()}",
             "--artifacts-destination", (state / "artifacts").as_uri(),
         ],
-        log, env,
+        log, env, cwd,
     )
     wait_until_up(f"{uri}/health", proc, log, "MLflow")
     return proc, uri, log
@@ -197,10 +207,14 @@ def stop_on_signals() -> None:
         signal.signal(signal.SIGHUP, handler)
 
 
-# -------------------------------------------------------------------- up ---
+# ----------------------------------------------------------------- start ---
 
 
-def cmd_up(args: argparse.Namespace) -> int:
+def cmd_start(args: argparse.Namespace) -> int:
+    require_environment()
+    root = project_root()
+    state = root / ".gradflo"
+    load_dotenv(root / ".env")
     env = child_env()
     mlflow_proc = jupyter_proc = None
     mlflow_log = None
@@ -212,22 +226,22 @@ def cmd_up(args: argparse.Namespace) -> int:
         else:
             print("Starting MLflow ...", flush=True)
             port = int(env.get("MLFLOW_PORT", "5001"))
-            mlflow_proc, tracking_uri, mlflow_log = start_mlflow(STATE, port, env)
+            mlflow_proc, tracking_uri, mlflow_log = start_mlflow(state, port, env, root)
             env["MLFLOW_TRACKING_URI"] = tracking_uri
 
         print("Starting JupyterLab ...", flush=True)
-        token = jupyter_token(STATE)
+        token = jupyter_token(state)
         port = free_port(int(env.get("JUPYTER_PORT", "8888")))
         env["JUPYTER_TOKEN"] = token
-        jupyter_log = STATE / "logs" / "jupyter.log"
+        jupyter_log = state / "logs" / "jupyter.log"
         jupyter_cmd = [
             sys.executable, "-m", "jupyterlab", "--no-browser",
             f"--ServerApp.ip={HOST}", f"--ServerApp.port={port}",
-            "--ServerApp.port_retries=0", f"--ServerApp.root_dir={ROOT}",
+            "--ServerApp.port_retries=0", f"--ServerApp.root_dir={root}",
         ]
         if not WINDOWS and os.geteuid() == 0:  # e.g. inside a container
             jupyter_cmd.append("--allow-root")
-        jupyter_proc = spawn(jupyter_cmd, jupyter_log, env)
+        jupyter_proc = spawn(jupyter_cmd, jupyter_log, env, root)
         wait_until_up(f"http://{HOST}:{port}/api", jupyter_proc, jupyter_log, "JupyterLab")
         lab_url = f"http://{HOST}:{port}/lab?token={token}"
 
@@ -236,7 +250,8 @@ def cmd_up(args: argparse.Namespace) -> int:
             "\ngradflo is running\n\n"
             f"  JupyterLab  {lab_url}\n"
             f"  MLflow      {tracking_uri}  ({where})\n\n"
-            f"  Data and logs are in {STATE.relative_to(ROOT)}/\n"
+            f"  Project     {root}\n"
+            "  Data and logs are in .gradflo/\n"
             "  To log from another terminal, set "
             f"MLFLOW_TRACKING_URI={tracking_uri}\n"
             "  Press Ctrl-C to stop.\n",
@@ -274,19 +289,29 @@ def api(tracking_uri: str, path: str, payload: dict) -> dict:
         return json.load(response)
 
 
-def finished_runs_with_metrics(tracking_uri: str) -> dict[str, int]:
-    """Experiment name -> number of finished runs that logged a metric."""
+def finished_runs_with_metrics(tracking_uri: str) -> int:
+    """The number of finished runs, in any experiment, that logged a metric."""
     experiments = api(tracking_uri, "experiments/search", {"max_results": 1000})
-    counts: dict[str, int] = {}
+    count = 0
     for experiment in experiments.get("experiments", []):
         runs = api(tracking_uri, "runs/search", {
             "experiment_ids": [experiment["experiment_id"]], "max_results": 1000,
         }).get("runs", [])
-        counts[experiment["name"]] = sum(
+        count += sum(
             1 for run in runs
             if run["info"]["status"] == "FINISHED" and run["data"].get("metrics")
         )
-    return counts
+    return count
+
+
+def find_templates(root: Path) -> list[Path]:
+    """Folders under `root` (and `root` itself) that hold a script and its notebook."""
+    found = []
+    for folder, dirs, files in os.walk(root):
+        dirs[:] = sorted(d for d in dirs if not d.startswith(".") and d not in SKIP_DIRS)
+        if "walkthrough.ipynb" in files and any(s in files for s in SCRIPTS):
+            found.append(Path(folder))
+    return found
 
 
 def run_step(label: str, cmd: list[str], env: dict[str, str], cwd: Path) -> bool:
@@ -307,15 +332,22 @@ def run_step(label: str, cmd: list[str], env: dict[str, str], cwd: Path) -> bool
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    """Run every installed template against a throwaway MLflow server."""
+    """Run the project's scripts and notebooks against a throwaway MLflow server."""
+    require_environment()
+    root = project_root()
+    load_dotenv(root / ".env")
     env = child_env()
     env.pop("MLFLOW_TRACKING_URI", None)  # never test against a real server
     env.update(GRADFLO_QUICK="1", MPLBACKEND="Agg", PYTHONUNBUFFERED="1")
     stop_on_signals()
 
-    templates = sorted(p for p in TEMPLATES.iterdir() if (p / "walkthrough.ipynb").exists())
+    templates = find_templates(root)
     if args.only:
         templates = [p for p in templates if p.name in args.only]
+    if not templates:
+        print(f"Nothing to check: no folder in {root} has a walkthrough.ipynb next to "
+              f"a {' or '.join(SCRIPTS)}.")
+        return 1
     failed: list[str] = []
     skipped: list[str] = []
     ran: list[str] = []
@@ -325,33 +357,33 @@ def cmd_check(args: argparse.Namespace) -> int:
         tmp_path = Path(tmp)
         try:
             print("Starting a temporary MLflow server ...", flush=True)
-            mlflow_proc, tracking_uri, _ = start_mlflow(tmp_path / "state", 5101, env)
+            mlflow_proc, tracking_uri, _ = start_mlflow(tmp_path / "state", 5101, env, tmp_path)
             env["MLFLOW_TRACKING_URI"] = tracking_uri
 
             for template in templates:
                 name = template.name
-                module, extra = OPTIONAL.get(name, (None, None))
+                module = OPTIONAL.get(name)
                 if module and importlib.util.find_spec(module) is None:
-                    print(f"\n{name}: skipped (install it with `uv sync --extra {extra}`)")
+                    print(f"\n{name}: skipped ({module} is not installed)")
                     skipped.append(name)
                     continue
                 print(f"\n{name}:", flush=True)
 
-                if name == "llm":
+                if (template / "fake_llm.py").exists() and fake_llm is None:
                     # Deterministic stand-in for a model, so no download is needed.
                     port = free_port(5201)
                     fake_llm = spawn(
                         [sys.executable, str(template / "fake_llm.py"), "--port", str(port)],
-                        tmp_path / "fake_llm.log", env,
+                        tmp_path / "fake_llm.log", env, tmp_path,
                     )
                     wait_until_up(f"http://{HOST}:{port}/health", fake_llm,
                                   tmp_path / "fake_llm.log", "fake LLM", timeout=30)
                     env.update(LLM_BASE_URL=f"http://{HOST}:{port}/v1",
                                LLM_API_KEY="not-needed", LLM_MODEL="fake")
 
-                script = next(template / s for s in ("train.py", "evaluate.py")
-                              if (template / s).exists())
-                ok = run_step(script.name, [sys.executable, script.name], env, template)
+                before = finished_runs_with_metrics(tracking_uri)
+                script = next(s for s in SCRIPTS if (template / s).exists())
+                ok = run_step(script, [sys.executable, script], env, template)
                 ok = ok and run_step(
                     "walkthrough.ipynb",
                     [sys.executable, "-m", "jupyter", "nbconvert", "--to", "notebook",
@@ -359,15 +391,15 @@ def cmd_check(args: argparse.Namespace) -> int:
                      "--output-dir", str(tmp_path / "notebooks" / name), "walkthrough.ipynb"],
                     env, template,
                 )
-                (ran if ok else failed).append(name)
-
-            counts = finished_runs_with_metrics(tracking_uri)
-            print("\nRuns recorded in MLflow:")
-            for name in ran:
-                count = counts.get(f"gradflo-{name}", 0)
-                print(f"  gradflo-{name}: {count}")
-                if count == 0:
+                if not ok:
+                    failed.append(name)
+                    continue
+                recorded = finished_runs_with_metrics(tracking_uri) - before
+                print(f"  runs recorded in MLflow: {recorded}")
+                if recorded == 0:
                     failed.append(f"{name} (no finished run with metrics in MLflow)")
+                else:
+                    ran.append(name)
         except KeyboardInterrupt:
             print("\nInterrupted.")
             return 130
@@ -387,28 +419,7 @@ def cmd_check(args: argparse.Namespace) -> int:
     return 0
 
 
-# ------------------------------------------------------------------ main ---
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(
-        description="Start a local ML environment: JupyterLab + MLflow.")
-    sub = parser.add_subparsers(dest="command")
-    up = sub.add_parser("up", help="start MLflow and JupyterLab (the default)")
-    check = sub.add_parser("check", help="smoke-test the environment and templates")
-    check.add_argument("--only", nargs="+", metavar="TEMPLATE",
-                       help="check only these templates")
-    parser.add_argument("--no-browser", action="store_true",
-                        help="do not open JupyterLab in the browser")
-    up.add_argument("--no-browser", action="store_true", default=argparse.SUPPRESS,
-                    help=argparse.SUPPRESS)
-    args = parser.parse_args()
-
+def require_environment() -> None:
     if importlib.util.find_spec("mlflow") is None:
-        sys.exit("The environment is not installed. Run this with uv:\n\n    uv run start.py")
-    load_dotenv(ROOT / ".env")
-    return cmd_check(args) if args.command == "check" else cmd_up(args)
-
-
-if __name__ == "__main__":
-    sys.exit(main())
+        sys.exit("MLflow is not installed in this environment. Run gradflo from inside "
+                 "a project:\n\n    uv run gradflo start")

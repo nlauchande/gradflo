@@ -1,14 +1,15 @@
 # Container mode: JupyterLab + MLflow + Postgres, built from the same uv.lock
 # as the local environment. Meant for a server, or if you prefer containers.
-# On your own machine `uv run start.py` is simpler. See docs/deploy.md.
+# On your own machine `uv run gradflo start` is simpler. See
+# https://github.com/nlauchande/gradflo/blob/main/docs/deploy.md
 #
 #   cp .env.example .env      # then set JUPYTER_TOKEN
 #   docker compose up --build
-name: gradflo
+name: {{name}}
 
 x-image: &image
   build: .
-  image: gradflo:local
+  image: {{name}}:local
 
 services:
   postgres:

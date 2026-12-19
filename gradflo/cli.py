@@ -1,5 +1,22 @@
 """The gradflo command line.
 
+    gradflo new my-project      create a project in its own folder and git repository
+    gradflo start               start JupyterLab and MLflow for the project you are in
+    gradflo check               run the project's script and notebook as a smoke test
+    gradflo deploy <run> ...    deploy a trained model (gradflo deploy --help)
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+from gradflo import __version__, local, scaffold
+from gradflo import deploy as d
+
+DEPLOY_HELP = """\
     gradflo deploy <run> --mode realtime                     serve on 127.0.0.1
     gradflo deploy <run> --mode batch --input data.csv       predict a file
     gradflo deploy <run> --mode realtime --target sagemaker  a SageMaker endpoint
@@ -10,27 +27,37 @@
 Add --dry-run to print what would happen without doing it.
 """
 
-from __future__ import annotations
-
-import argparse
-import os
-import sys
-
-from gradflo import __version__
-from gradflo import deploy as d
-
-DEFAULT_TRACKING_URI = f"http://127.0.0.1:{os.environ.get('MLFLOW_PORT', '5001')}"
-
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="gradflo", description="Take a model from an MLflow run to a deployment.")
+        prog="gradflo", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--version", action="version", version=f"gradflo {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser(
+        "new", help="create a project in its own folder",
+        description="Create a project in its own folder, with its own git repository.")
+    p.add_argument("folder", type=Path, help="where to create it, for example my-project")
+    p.add_argument("--template", "-t", choices=list(scaffold.TEMPLATES),
+                   help="which template to start from (asked if not given; "
+                        f"{scaffold.DEFAULT_TEMPLATE} when there is no terminal). "
+                        + "; ".join(f"{t.name}: {t.summary}" for t in scaffold.TEMPLATES.values()))
+    p.add_argument("--no-git", dest="git", action="store_false",
+                   help="do not create a git repository")
+
+    p = sub.add_parser("start", help="start MLflow and JupyterLab for this project")
+    p.add_argument("--no-browser", action="store_true",
+                   help="do not open JupyterLab in the browser")
+
+    p = sub.add_parser("check", help="smoke-test this project's script and notebook",
+                       description="Run every script and walkthrough notebook in this "
+                                   "project against a temporary MLflow server.")
+    p.add_argument("--only", nargs="+", metavar="FOLDER",
+                   help="check only the folders with these names")
+
+    p = sub.add_parser(
         "deploy", help="deploy a model for real-time or batch predictions",
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+        description=DEPLOY_HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("run", help="MLflow run ID, or a model URI such as models:/name/1")
     p.add_argument("--mode", required=True, choices=d.MODES)
     p.add_argument("--target", default="local", choices=d.TARGETS,
@@ -79,6 +106,14 @@ def spec_from_args(args: argparse.Namespace) -> d.DeploySpec:
     )
 
 
+def cmd_new(args: argparse.Namespace) -> int:
+    template = scaffold.TEMPLATES[args.template] if args.template else scaffold.choose_template()
+    for line in scaffold.create(args.folder, template, git=args.git):
+        print(line)
+    print(f"\nNext:\n\n  cd {args.folder}\n  uv run gradflo start\n")
+    return 0
+
+
 def cmd_deploy(args: argparse.Namespace) -> int:
     spec = spec_from_args(args)
     d.validate(spec)
@@ -86,7 +121,8 @@ def cmd_deploy(args: argparse.Namespace) -> int:
         print(d.describe(spec))
         return 0
 
-    tracking_uri = args.tracking_uri or os.environ.get("MLFLOW_TRACKING_URI") or DEFAULT_TRACKING_URI
+    tracking_uri = (args.tracking_uri or os.environ.get("MLFLOW_TRACKING_URI")
+                    or f"http://127.0.0.1:{os.environ.get('MLFLOW_PORT', '5001')}")
     os.environ["MLFLOW_TRACKING_URI"] = tracking_uri  # also for `mlflow models serve`
     import mlflow
 
@@ -121,10 +157,14 @@ def cmd_deploy(args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    # A project's .env applies to every command, as it does to `gradflo start`.
+    local.load_dotenv(local.project_root() / ".env")
     args = build_parser().parse_args(argv)
+    commands = {"new": cmd_new, "start": local.cmd_start, "check": local.cmd_check,
+                "deploy": cmd_deploy}
     try:
-        return cmd_deploy(args)
-    except d.DeployError as exc:
+        return commands[args.command](args)
+    except (d.DeployError, scaffold.NewProjectError) as exc:
         print(f"gradflo: {exc}", file=sys.stderr)
         return 2
 

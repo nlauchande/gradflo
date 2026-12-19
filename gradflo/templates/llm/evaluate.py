@@ -13,7 +13,8 @@ Works with any OpenAI-compatible endpoint. The default is a local Ollama:
     python evaluate.py --prompt detailed
 
 For a hosted API set LLM_BASE_URL, LLM_API_KEY and LLM_MODEL (see
-`.env.example`). Needs the llm extra:  uv sync --extra llm
+`.env.example`). Needs the openai library, which a project created from this
+template already has.
 """
 
 from __future__ import annotations

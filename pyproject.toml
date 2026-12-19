@@ -1,12 +1,12 @@
 [project]
 name = "gradflo"
-version = "0.3.0"
+version = "0.4.0"
 description = "A one-command local machine learning environment: JupyterLab, MLflow and starter templates."
 readme = "README.md"
 requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
-# The base environment. Add a library with `uv add <name>`.
+# The libraries every gradflo project gets.
 dependencies = [
     "ipywidgets>=8.1.9",
     "jupyterlab>=4.7.0",
@@ -20,10 +20,10 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Heavier libraries are opt-in: `uv sync --extra vision --extra llm`
+# Heavier libraries come with the template that needs them.
 vision = ["torch", "torchvision"]
 llm = ["openai"]
-# Drivers the MLflow server needs for Postgres and S3 (used by the Dockerfile).
+# Drivers the MLflow server needs for Postgres and S3, and for SageMaker.
 server = ["boto3", "psycopg[binary]"]
 
 [project.scripts]
@@ -40,7 +40,8 @@ requires = ["uv_build>=0.11,<0.12"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-# The environment is the repo; the `gradflo` command is the only package in it.
+# The package is the gradflo/ folder at the top of the repo. It includes the
+# templates and the files every new project starts with.
 module-name = "gradflo"
 module-root = ""
 
