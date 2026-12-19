@@ -28,7 +28,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 STATE = ROOT / ".gradflo"
-OLD_STATE = ROOT / ".gradflow"  # the name before the project was renamed
 TEMPLATES = ROOT / "templates"
 HOST = "127.0.0.1"
 WINDOWS = os.name == "nt"
@@ -175,14 +174,6 @@ def start_mlflow(state: Path, preferred_port: int, env: dict[str, str],
     return proc, uri, log
 
 
-def migrate_state() -> None:
-    """Carry local data over from the folder name used before the rename."""
-    if OLD_STATE.is_dir() and not STATE.exists():
-        OLD_STATE.rename(STATE)
-        print(f"Moved {OLD_STATE.name}/ to {STATE.name}/ (the project was renamed).",
-              flush=True)
-
-
 def jupyter_token(state: Path) -> str:
     """A login token that stays the same between restarts."""
     if os.environ.get("JUPYTER_TOKEN"):
@@ -214,7 +205,6 @@ def cmd_up(args: argparse.Namespace) -> int:
     mlflow_proc = jupyter_proc = None
     mlflow_log = None
     stop_on_signals()
-    migrate_state()
     try:
         remote = env.get("MLFLOW_TRACKING_URI")
         if remote:
