@@ -18,5 +18,7 @@ jobs:
       - uses: astral-sh/setup-uv@v7
       - name: Install the base environment and the LLM extra
         run: uv sync --locked --extra llm
+      - name: Test the gradflo command
+        run: uv run pytest -q
       - name: Run the templates end to end
         run: uv run start.py check

@@ -1,0 +1,272 @@
+"""Deploy an MLflow model in real time or in batch, locally or on SageMaker.
+
+One interface, two targets:
+
+| mode     | local                                   | sagemaker                         |
+|----------|-----------------------------------------|-----------------------------------|
+| realtime | `mlflow models serve` on 127.0.0.1      | a SageMaker real-time endpoint    |
+| batch    | predict a file, write a CSV             | a SageMaker batch transform job   |
+
+This module is a thin layer over MLflow's own deployment support. The
+SageMaker paths call `mlflow.deployments` and `mlflow.sagemaker`; nothing here
+talks to AWS directly.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass, field
+from pathlib import Path
+
+MODES = ("realtime", "batch")
+TARGETS = ("local", "sagemaker")
+DEFAULT_REGION = "us-east-1"
+DEFAULT_INSTANCE_TYPE = "ml.m5.large"
+
+# Reach the local scoring server directly, even behind an HTTP proxy.
+_LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+_RUN_ID = re.compile(r"^[0-9a-f]{32}$")
+
+
+class DeployError(Exception):
+    """A problem the user can fix: printed without a traceback."""
+
+
+@dataclass
+class DeploySpec:
+    run: str
+    mode: str
+    target: str = "local"
+    name: str | None = None
+    artifact_path: str = "model"
+    # Batch: a file locally, an s3:// prefix on SageMaker.
+    input: str | None = None
+    output: str | None = None
+    content_type: str = "text/csv"
+    # Local real time.
+    host: str = "127.0.0.1"
+    port: int = 5050
+    # SageMaker.
+    region: str = DEFAULT_REGION
+    instance_type: str = DEFAULT_INSTANCE_TYPE
+    instance_count: int = 1
+    execution_role_arn: str | None = None
+    image_url: str | None = None
+    bucket: str | None = None
+    wait: bool = True
+    extra: dict = field(default_factory=dict)
+
+    @property
+    def model_uri(self) -> str:
+        return model_uri(self.run, self.artifact_path)
+
+    @property
+    def deployment_name(self) -> str:
+        return self.name or default_name(self.run, self.mode)
+
+
+def model_uri(run: str, artifact_path: str = "model") -> str:
+    """Turn what the user typed into an MLflow model URI.
+
+    A bare run ID becomes `runs:/<id>/<artifact_path>`. Anything else
+    (`runs:/...`, `models:/...`, `s3://...`, a local path) is used as given.
+    """
+    run = run.strip()
+    if _RUN_ID.match(run):
+        return f"runs:/{run}/{artifact_path}"
+    return run
+
+
+def default_name(run: str, mode: str) -> str:
+    """A SageMaker-safe name: letters, digits and hyphens, at most 63 chars."""
+    stem = _RUN_ID.match(run.strip()) and run.strip()[:8] or run
+    stem = re.sub(r"^[a-z]+:/+", "", stem)
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", stem).strip("-").lower() or "model"
+    return f"gradflo-{mode}-{slug}"[:63].rstrip("-")
+
+
+def validate(spec: DeploySpec) -> None:
+    if spec.mode not in MODES:
+        raise DeployError(f"--mode must be one of {', '.join(MODES)}, not {spec.mode!r}.")
+    if spec.target not in TARGETS:
+        raise DeployError(f"--target must be one of {', '.join(TARGETS)}, not {spec.target!r}.")
+    if spec.mode == "batch":
+        if not spec.input:
+            raise DeployError("Batch mode needs --input.")
+        if spec.target == "sagemaker":
+            for flag, value in (("--input", spec.input), ("--output", spec.output)):
+                if not value or not value.startswith("s3://"):
+                    raise DeployError(f"SageMaker batch needs {flag} as an s3:// URI.")
+    if spec.target == "sagemaker" and spec.instance_count < 1:
+        raise DeployError("--instance-count must be at least 1.")
+
+
+# ------------------------------------------------------------------ plan ---
+
+
+def sagemaker_config(spec: DeploySpec) -> dict:
+    """The `config` MLflow's SageMaker deployment client takes."""
+    config = {
+        "region_name": spec.region,
+        "instance_type": spec.instance_type,
+        "instance_count": spec.instance_count,
+        "synchronous": spec.wait,
+    }
+    for key, value in (("execution_role_arn", spec.execution_role_arn),
+                       ("image_url", spec.image_url), ("bucket", spec.bucket)):
+        if value:
+            config[key] = value
+    config.update(spec.extra)
+    return config
+
+
+def transform_job_kwargs(spec: DeploySpec) -> dict:
+    """Arguments for `mlflow.sagemaker.deploy_transform_job`."""
+    kwargs = {
+        "job_name": spec.deployment_name,
+        "model_uri": spec.model_uri,
+        "s3_input_data_type": "S3Prefix",
+        "s3_input_uri": spec.input,
+        "content_type": spec.content_type,
+        "s3_output_path": spec.output,
+        "split_type": "Line",
+        "accept": "text/csv",
+        "assemble_with": "Line",
+        "region_name": spec.region,
+        "instance_type": spec.instance_type,
+        "instance_count": spec.instance_count,
+        "synchronous": spec.wait,
+    }
+    for key, value in (("execution_role_arn", spec.execution_role_arn),
+                       ("image_url", spec.image_url), ("bucket", spec.bucket)):
+        if value:
+            kwargs[key] = value
+    kwargs.update(spec.extra)
+    return kwargs
+
+
+def serve_command(spec: DeploySpec) -> list[str]:
+    return [
+        sys.executable, "-m", "mlflow", "models", "serve",
+        "-m", spec.model_uri, "--host", spec.host, "--port", str(spec.port),
+        "--env-manager", "local",
+    ]
+
+
+def batch_output_path(spec: DeploySpec) -> Path:
+    if spec.output:
+        return Path(spec.output)
+    source = Path(spec.input or "input.csv")
+    return source.with_name(f"{source.stem}.predictions.csv")
+
+
+def describe(spec: DeploySpec) -> str:
+    """What `deploy` would do, without doing it (for --dry-run)."""
+    lines = [f"model     {spec.model_uri}", f"mode      {spec.mode}",
+             f"target    {spec.target}"]
+    if spec.target == "local" and spec.mode == "realtime":
+        lines.append(f"command   {shlex.join(serve_command(spec))}")
+        lines.append(f"endpoint  http://{spec.host}:{spec.port}/invocations")
+    elif spec.target == "local":
+        lines.append(f"input     {spec.input}")
+        lines.append(f"output    {batch_output_path(spec)}")
+    elif spec.mode == "realtime":
+        lines.append(f"endpoint  {spec.deployment_name}")
+        lines.append("call      mlflow.deployments.get_deploy_client("
+                     f"'sagemaker:/{spec.region}').create_deployment(...)")
+        lines += [f"  {k} = {v!r}" for k, v in sagemaker_config(spec).items()]
+    else:
+        lines.append("call      mlflow.sagemaker.deploy_transform_job(...)")
+        lines += [f"  {k} = {v!r}" for k, v in transform_job_kwargs(spec).items()
+                  if k != "model_uri"]
+    return "\n".join(lines)
+
+
+# ----------------------------------------------------------------- local ---
+
+
+def start_local_server(spec: DeploySpec, timeout: float = 120) -> subprocess.Popen:
+    """Start `mlflow models serve` and return once it answers /ping."""
+    env = os.environ.copy()
+    env["NO_PROXY"] = ",".join(filter(None, [env.get("NO_PROXY"), "127.0.0.1", "localhost"]))
+    proc = subprocess.Popen(serve_command(spec), env=env, stdin=subprocess.DEVNULL)
+    url = f"http://{spec.host}:{spec.port}/ping"
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if proc.poll() is not None:
+            raise DeployError(f"The model server exited with code {proc.returncode}.")
+        try:
+            with _LOCAL.open(url, timeout=2):
+                return proc
+        except (urllib.error.URLError, OSError):
+            time.sleep(0.5)
+    stop_local_server(proc)
+    raise DeployError(f"The model server did not answer at {url} within {timeout:.0f}s.")
+
+
+def stop_local_server(proc: subprocess.Popen) -> None:
+    if proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            proc.wait()
+
+
+def _read_table(path: Path):
+    import pandas as pd
+
+    suffix = path.suffix.lower()
+    if suffix == ".parquet":
+        return pd.read_parquet(path)
+    if suffix in (".json", ".jsonl"):
+        return pd.read_json(path, lines=suffix == ".jsonl")
+    return pd.read_csv(path)
+
+
+def predict_batch_local(spec: DeploySpec) -> Path:
+    """Score a local file with the model and write the predictions as CSV."""
+    import mlflow.pyfunc
+    import pandas as pd
+
+    source = Path(spec.input)
+    if not source.exists():
+        raise DeployError(f"Input file not found: {source}")
+    data = _read_table(source)
+    model = mlflow.pyfunc.load_model(spec.model_uri)
+    predictions = model.predict(data)
+    if isinstance(predictions, pd.DataFrame):
+        table = predictions
+    else:
+        table = pd.DataFrame({"prediction": list(predictions)})
+    out = batch_output_path(spec)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out, index=False)
+    return out
+
+
+# ------------------------------------------------------------- sagemaker ---
+
+
+def deploy_sagemaker_realtime(spec: DeploySpec) -> dict:
+    from mlflow.deployments import get_deploy_client
+
+    client = get_deploy_client(f"sagemaker:/{spec.region}")
+    return client.create_deployment(
+        name=spec.deployment_name, model_uri=spec.model_uri, config=sagemaker_config(spec)
+    )
+
+
+def deploy_sagemaker_batch(spec: DeploySpec) -> None:
+    import mlflow.sagemaker
+
+    mlflow.sagemaker.deploy_transform_job(**transform_job_kwargs(spec))

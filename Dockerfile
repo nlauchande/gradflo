@@ -22,8 +22,9 @@ WORKDIR /workspace
 # Install dependencies first so that editing code does not reinstall them.
 ARG EXTRAS="--extra server"
 COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-cache $EXTRAS
+RUN uv sync --frozen --no-dev --no-cache --no-install-project $EXTRAS
 
 COPY . .
+RUN uv sync --frozen --no-dev --no-cache $EXTRAS
 
 CMD ["python", "templates/regression/train.py"]
