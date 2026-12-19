@@ -58,7 +58,7 @@ def test_new_writes_a_complete_project(name, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("direct_url, requirement, source", [
-    (None, f"gradflo>={scaffold.__version__}", None),
+    (None, "gradflo" + scaffold.compatible_range(scaffold.__version__), None),
     (GIT, "gradflo", {"git": GIT["url"]}),
     ({**GIT, "vcs_info": {"vcs": "git", "commit_id": "abc", "requested_revision": "v1"}},
      "gradflo", {"git": GIT["url"], "rev": "v1"}),
@@ -78,6 +78,22 @@ def test_a_project_gets_gradflo_from_where_gradflo_came_from(
     assert project.get("tool", {}).get("uv", {}).get("sources", {}).get("gradflo") == source
     assert ("apt-get" in (tmp_path / "p" / "Dockerfile").read_text()) == bool(
         source and "git" in source)
+
+
+@pytest.mark.parametrize("version, expected", [
+    ("0.1.0", ">=0.1,<0.2"),
+    ("0.1.7", ">=0.1,<0.2"),
+    ("0.12.3", ">=0.12,<0.13"),
+    ("1.4.2", ">=1.4,<2"),
+])
+def test_a_project_accepts_releases_that_do_not_break_it(version, expected):
+    assert scaffold.compatible_range(version) == expected
+
+
+def test_the_version_is_the_one_in_pyproject():
+    root = scaffold.PACKAGE.parent
+    declared = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))
+    assert scaffold.__version__ == declared["project"]["version"]
 
 
 @pytest.mark.skipif(shutil.which("git") is None, reason="needs git")

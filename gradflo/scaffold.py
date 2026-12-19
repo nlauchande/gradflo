@@ -63,19 +63,31 @@ def project_name(folder: Path) -> str:
     return name
 
 
-def gradflo_source() -> tuple[str, str | None]:
-    """How a new project should depend on gradflo: (requirement, uv source or None).
+def compatible_range(version: str) -> str:
+    """The releases a project accepts: this one and later ones that do not break it.
 
-    A project gets gradflo from the same place this copy came from, so that
-    `uvx --from git+https://... gradflo new` makes a project that follows that
-    repository and a copy installed from a package index follows the index.
+    Before 1.0 a minor release may break things, so 0.1.3 gives `>=0.1,<0.2`.
+    From 1.0 on only a major release may, so 1.4.2 gives `>=1.4,<2`.
+    """
+    major, minor = (int(part) for part in version.split(".")[:2])
+    upper = f"{major + 1}" if major else f"0.{minor + 1}"
+    return f">={major}.{minor},<{upper}"
+
+
+def gradflo_source() -> tuple[str, str | None]:
+    """How a new project should depend on gradflo: (version range, uv source or None).
+
+    A copy installed from PyPI (`uvx gradflo new`) pins the project to this
+    release series, so the project only moves when its owner upgrades it. A
+    copy installed from somewhere else (a git repository, a clone) makes a
+    project that follows that place instead.
     """
     try:
         direct = json.loads(metadata.distribution("gradflo").read_text("direct_url.json") or "")
     except (metadata.PackageNotFoundError, ValueError):
         direct = None
     if not direct:
-        return f"gradflo>={__version__}", None
+        return compatible_range(__version__), None
 
     url = direct["url"]
     if "vcs_info" in direct:
@@ -90,14 +102,12 @@ def gradflo_source() -> tuple[str, str | None]:
             source += ", editable = true"
     else:
         source = f'url = "{url}"'
-    return "gradflo", f"gradflo = {{ {source} }}"
+    return "", f"gradflo = {{ {source} }}"
 
 
 def pyproject(name: str, template: Template) -> str:
-    requirement, source = gradflo_source()
-    package, _, version = requirement.partition(">=")
+    version, source = gradflo_source()
     extra = f"[{template.extra}]" if template.extra else ""
-    version = f">={version}" if version else ""
     text = f'''[project]
 name = "{name}"
 version = "0.1.0"
@@ -107,12 +117,12 @@ requires-python = ">=3.12"
 # gradflo brings JupyterLab, MLflow and the usual libraries.
 # Add your own with `uv add <name>`.
 dependencies = [
-    "{package}{extra}{version}",
+    "gradflo{extra}{version}",
 ]
 
 [dependency-groups]
 # Drivers the MLflow server needs for Postgres and S3 (used by the Dockerfile).
-server = ["{package}[server]{version}"]
+server = ["gradflo[server]{version}"]
 '''
     if source:
         text += f"\n[tool.uv.sources]\n{source}\n"
