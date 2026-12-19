@@ -23,12 +23,12 @@ from torch import nn
 from torch.utils.data import DataLoader, Subset
 from torchvision import datasets, transforms
 
-EXPERIMENT = "gradflow-vision"
+EXPERIMENT = "gradflo-vision"
 CLASS_NAMES = ["T-shirt/top", "Trouser", "Pullover", "Dress", "Coat",
                "Sandal", "Shirt", "Sneaker", "Bag", "Ankle boot"]
 DATA_DIR = Path(__file__).resolve().parents[2] / "data"
 # `uv run start.py check` sets this to keep the smoke test short.
-QUICK = bool(os.environ.get("GRADFLOW_QUICK"))
+QUICK = bool(os.environ.get("GRADFLO_QUICK"))
 
 
 def pick_device() -> torch.device:

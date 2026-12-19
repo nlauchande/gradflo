@@ -1,5 +1,6 @@
 .git
 .venv
+.gradflo
 .gradflow
 .env
 data

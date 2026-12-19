@@ -1,5 +1,5 @@
 [project]
-name = "gradflow"
+name = "gradflo"
 version = "0.3.0"
 description = "A one-command local machine learning environment: JupyterLab, MLflow and starter templates."
 readme = "README.md"

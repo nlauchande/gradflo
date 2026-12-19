@@ -4,11 +4,11 @@
 #
 #   cp .env.example .env      # then set JUPYTER_TOKEN
 #   docker compose up --build
-name: gradflow
+name: gradflo
 
 x-image: &image
   build: .
-  image: gradflow:local
+  image: gradflo:local
 
 services:
   postgres:

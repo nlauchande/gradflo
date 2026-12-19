@@ -1230,7 +1230,7 @@ wheels = [
 ]
 
 [[package]]
-name = "gradflow"
+name = "gradflo"
 version = "0.3.0"
 source = { editable = "." }
 dependencies = [
