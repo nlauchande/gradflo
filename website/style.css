@@ -80,7 +80,7 @@ h3 { font-size: 1.1rem; margin: 0 0 6px; letter-spacing: -.01em; }
 .steps article { border-top-color: var(--line); position: relative; }
 .n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--bg); font: 600 .85rem var(--mono); margin-bottom: 10px; }
 
-.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 22px; color: var(--fg); text-decoration: none; transition: transform .15s, border-color .15s; }
 .card:hover { transform: translateY(-3px); border-color: var(--accent); }
 @media (prefers-reduced-motion: reduce) { .card { transition: none; } .card:hover { transform: none; } }

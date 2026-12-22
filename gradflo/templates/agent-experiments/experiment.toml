@@ -1,0 +1,69 @@
+# What to compare, on which tasks, and how much to spend. After the first run
+# only `repeats` and `cap_usd` can change; for anything else use a new name.
+
+name = "example"
+repeats = 6        # runs of each arm on each task
+cap_usd = 10.0     # no run starts if it could take the total over this
+pass_score = 1.0   # a run passes if the hidden tests give it at least this
+close_enough = 0.1 # call two arms equally good if the gap is surely below this
+
+# The agent's own tests, run when it is done and recorded next to the hidden
+# score. Leave out if the tasks do not ask for tests.
+own_tests = ["{python}", "-m", "unittest"]
+
+[agent]
+kind = "fake"      # a stand-in that needs no model, to see how this works
+timeout_seconds = 60
+max_usd_per_run = 0.10   # for all the attempts of a run together
+
+# For real runs, install Claude Code, sign in, and use this instead:
+#
+# [agent]
+# kind = "claude"
+# model = "claude-sonnet-5-6"
+# timeout_seconds = 900
+# max_usd_per_run = 0.50
+# # Lets the agent edit files, and refuses commands that would need a yes. To
+# # let it run anything, use "bypassPermissions", and only do that in a
+# # container or a machine you can throw away.
+# args = ["--permission-mode", "acceptEdits"]
+
+# The arms: the setups to compare. Each can set its own `model`, `args` and
+# `max_usd_per_run`; what it leaves out comes from [agent]. This example asks
+# whether a small model with guidance and a gate does as well as a large one,
+# given the same money.
+[[arms]]
+name = "small"
+model = "fake-small"
+
+[[arms]]
+name = "small-gated"
+model = "fake-small"
+files = "arms/gated"            # laid over the task's files
+gate = "gates/own_tests.py"     # looks at the work and can send it back
+max_attempts = 3
+
+[[arms]]
+name = "large"
+model = "fake-large"
+
+# An arm can also come from a commit, tag or branch of a git repository:
+#
+# [[arms]]
+# name = "v2"
+# repo = "https://github.com/you/guidance"
+# ref = "v2.0"
+# paths = ["CLAUDE.md", ".claude"]     # only these; leave out for everything
+# remove = ["CLAUDE.md", ".claude"]    # taken out of the task's files first
+
+# The tasks. Each has a folder tasks/<name>/ with prompt.md, score.py (hidden
+# from the agent) and, if the agent should not start from nothing, start/.
+# `repo` and `ref` work here too, in place of start/.
+[[tasks]]
+name = "slugify"
+
+[[tasks]]
+name = "median"
+
+[[tasks]]
+name = "duration"

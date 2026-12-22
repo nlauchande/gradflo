@@ -1,6 +1,6 @@
 # gradflo
 
-A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus four starter templates.
+A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus five starter templates.
 
 Website: <https://nlauchande.github.io/gradflo/>
 
@@ -64,6 +64,7 @@ uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project --te
 | [`classification`](gradflo/templates/classification) | Predict a class, with a hyperparameter sweep | Breast cancer diagnosis (bundled) | none |
 | [`vision`](gradflo/templates/vision) | Classify images with a small CNN | FashionMNIST (30 MB download) | PyTorch, installed for you |
 | [`llm`](gradflo/templates/llm) | Prompt a language model, trace and score it | Support tickets (in the project) | `openai`, installed for you |
+| [`agent-experiments`](gradflo/templates/agent-experiments) | Run a coding agent many times and compare setups | Three small coding tasks (in the project) | none; Claude Code for real runs |
 
 To make the project yours, change the `load_data` function in `train.py`.
 
@@ -86,6 +87,19 @@ ollama pull llama3.2
 ```
 
 To use a hosted API instead, copy `.env.example` to `.env` in your project and set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`.
+
+### The agent experiments template
+
+It answers questions such as "do these instructions help?" or "does a small model with a review step do as well as a large one?". It runs a coding agent many times under each setup, scores every run with hidden tests, and shows each difference next to the spread between identical runs, so you can tell a real one from luck.
+
+```bash
+python experiment.py                    # the example, with a fake agent: no model, no cost
+python experiment.py run --dry-run      # what would run, and the most it can cost
+python experiment.py run --max-runs 3   # a short pilot
+python experiment.py run --cap 25       # the rest, up to 25 USD in all
+```
+
+Each run is recorded in MLflow with its score, cost, tokens, time and a trace. [`docs/agent-experiments.md`](docs/agent-experiments.md) explains the settings, the report, how to call it from another program, and which MLflow features it uses.
 
 ## Everyday use
 

@@ -12,7 +12,7 @@ This starts JupyterLab and MLflow, wired together, and prints their addresses. O
 
 | File | What it is |
 |---|---|
-| `{{script}}` | The script that does the work and logs to MLflow. Start by changing its `{{entry}}` |
+| `{{script}}` | The script that does the work and logs to MLflow. Start by changing its {{entry}} |
 | `walkthrough.ipynb` | A notebook that walks through the script step by step |
 | `pyproject.toml`, `uv.lock` | The libraries this project uses. gradflo is one of them |
 | `.env.example` | Settings you can change. Copy it to `.env` |

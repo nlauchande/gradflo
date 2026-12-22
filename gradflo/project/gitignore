@@ -11,3 +11,6 @@ __pycache__/
 .gradflo/
 # Datasets downloaded by the templates
 data/
+
+# Held while an agent experiment runs. The rest of results/ is worth committing.
+results/*/.lock
