@@ -35,7 +35,7 @@ Everything is in `experiment.toml`; the comments in it cover each setting.
 
 - `prompt.md`: what the agent is asked.
 - `start/`: the files it starts with, if any. `repo` and `ref` can take them from a git commit in its place.
-- `score.py`: the hidden tests. It gets the workspace as its argument and prints `{"score": 0 to 1, "checks": {"name": true}}` on its last line.
+- `score.py`: the hidden tests. It gets the workspace as its argument and prints `{"score": 0 to 1, "checks": {"name": true}}` on its last line. Check only what the prompt asks for. A test for something it leaves open measures how the agent guesses, not how well it works.
 
 **An arm** takes its defaults from `[agent]` and can set its own:
 
