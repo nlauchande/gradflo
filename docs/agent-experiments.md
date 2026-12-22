@@ -57,7 +57,7 @@ python experiment.py run --cap 25        # the rest
 - **What the agent loads.** The guidance in the workspace, and not your own settings, skills and MCP servers. The workspace is a temporary folder outside the project.
 - **Permissions.** With `acceptEdits` the agent can edit files, and other commands that need a yes are refused; the report lists runs where that happened. `bypassPermissions` lets it run anything, so use that only in a container or a machine you can throw away.
 - **The hidden tests are out of sight, not locked away.** An agent that searches your disk could find them. The report names runs whose transcript mentions the project's folder. For a stronger guarantee, run the experiment where the agent has a user of its own.
-- **Costs** are the ones Claude Code reports, at list prices. It checks its limit between model responses, so a run can go over `max_usd_per_run` by one response, and the last run can go over the cap by that much. A run that dies without reporting counts as the most it was allowed.
+- **Costs** are the ones Claude Code reports, at list prices. It checks its limit between model responses, so a run can go over `max_usd_per_run` by one response, and the last run can go over the cap by that much. A run that dies without reporting counts as the most it was allowed. On Windows that can include runs that hit the time limit, because Claude Code may not get to report there.
 
 Any other agent can be used with `kind = "command"` and a `command` that reads the prompt from standard input. Its cost is known if it ends with a line such as `{"type": "result", "total_cost_usd": 0.12}`.
 

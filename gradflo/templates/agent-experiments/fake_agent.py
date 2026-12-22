@@ -125,7 +125,8 @@ def main() -> int:
                 {"type": "tool_use", "id": call, "name": "Write",
                  "input": {"file_path": file, "content": answer}}]}})
         if how.startswith("hang"):
-            time.sleep(600)
+            for _ in range(6000):  # Windows does not cut a long sleep short for a signal
+                time.sleep(0.1)
         if how == "crash":
             print("the agent crashed", file=sys.stderr)
             return 3
