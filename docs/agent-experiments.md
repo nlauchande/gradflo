@@ -20,7 +20,8 @@ The example runs with a fake agent, so you can see all of it without a model.
 
 | Word | Meaning |
 |---|---|
-| **Arm** | A setup to compare: a model, files laid into the workspace, and optionally a gate |
+| **Harness** | The tool that runs a model as a coding agent. Claude Code is the one supported today |
+| **Arm** | A setup to compare: a harness, a model, files laid into the workspace, and optionally a gate |
 | **Task** | A prompt, the files the agent starts with, and hidden tests |
 | **Run** | One arm on one task, once. It gets a workspace of its own and ends with a score |
 | **Attempt** | One call to the agent. A run has more than one if the arm has a gate that sends work back |
@@ -38,7 +39,7 @@ Everything is in `experiment.toml`; the comments in it cover each setting.
 
 **An arm** takes its defaults from `[agent]` and can set its own:
 
-- `model`, `args` and `max_usd_per_run`. The limit covers all the attempts of a run, so giving two arms the same limit gives them the same money.
+- `harness`, `model`, `args` and `max_usd_per_run`. An arm with another harness than `[agent]` does not take its model and arguments from there. The limit covers all the attempts of a run, so giving two arms the same limit gives them the same money.
 - `files`, a folder laid over the task's files, or `repo` and `ref` for a commit, tag or branch. `remove` takes files out first, and `paths` picks only some.
 - `gate` and `max_attempts`. The gate prints `{"pass": true, "feedback": "", "cost_usd": 0}`. If it says no, the agent is called again in the same workspace, in a new conversation, with the task and the feedback.
 
@@ -59,7 +60,21 @@ python experiment.py run --cap 25        # the rest
 - **The hidden tests are out of sight, not locked away.** An agent that searches your disk could find them. The report names runs whose transcript mentions the project's folder. For a stronger guarantee, run the experiment where the agent has a user of its own.
 - **Costs** are the ones Claude Code reports, at list prices. It checks its limit between model responses, so a run can go over `max_usd_per_run` by one response, and the last run can go over the cap by that much. A run that dies without reporting counts as the most it was allowed. On Windows that can include runs that hit the time limit, because Claude Code may not get to report there.
 
-Any other agent can be used with `kind = "command"` and a `command` that reads the prompt from standard input. Its cost is known if it ends with a line such as `{"type": "result", "total_cost_usd": 0.12}`.
+## Other harnesses
+
+| `harness` | What it is |
+|---|---|
+| `claude-code` | Claude Code. The supported way to run a real agent |
+| `fake` | A stand-in for the example and the tests. It knows only the three example tasks |
+| `command` | Any `command` of yours that works in the current folder and reads the prompt from standard input |
+
+With `command` you get scores, times and patches, but the template cannot hold it to `max_usd_per_run`, keep your own settings out of it, or tell a missing sign-in from a failure. Cost, tokens and the trace are there only as far as it prints them the way Claude Code does. Its cost is known if it ends with a line such as `{"type": "result", "total_cost_usd": 0.12}`; otherwise the most allowed is counted as spent.
+
+To support another harness properly, add a class to `harnesses.py`. It says how to start the harness and turns what it prints into the state, cost, tokens and steps that everything else works with. Before you compare it with Claude Code, check three things:
+
+- **Money.** Some harnesses report tokens and no cost, or have no spending limit of their own. The cap then counts the most allowed for every run, and nothing stops a run at that amount but the time limit.
+- **Guidance.** Claude Code reads `CLAUDE.md` and `.claude/`; many others read `AGENTS.md`. Put the same guidance in the arm under the name its harness reads, or you compare guidance with none.
+- **Isolation.** Make sure it does not also load your own guidance and skills from your home folder.
 
 ## How runs end
 

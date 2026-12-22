@@ -87,7 +87,7 @@ def main() -> int:
     prompt = sys.stdin.read()
     task = next((name for name, (file, _) in ANSWERS.items() if file in prompt), None)
     if task is None:
-        sys.exit("The fake agent only knows the example tasks. Set `kind` in experiment.toml "
+        sys.exit("The fake agent only knows the example tasks. Set `harness` in experiment.toml "
                  "to run a real agent.")
     guidance = Path("CLAUDE.md")
     guided = guidance.exists() and "edge cases" in guidance.read_text(encoding="utf-8")

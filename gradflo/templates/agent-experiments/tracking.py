@@ -19,6 +19,7 @@ from mlflow import MlflowClient
 from mlflow.entities import AssessmentError, AssessmentSource, Metric, Param, SpanType
 
 import agents
+import harnesses
 from config import Experiment
 from record import Record
 
@@ -100,7 +101,7 @@ class Tracker:
             "task_version": plan["tasks"][row["task"]]["version"],
             "prompt_version": plan["tasks"][row["task"]]["prompt"],
             "score_version": plan["tasks"][row["task"]]["score"],
-            "agent": plan["agent"]["kind"], "agent_version": row["agent_version"],
+            "harness": plan["arms"][row["arm"]]["harness"], "agent_version": row["agent_version"],
             "model": row["model"] or plan["arms"][row["arm"]]["model"],
             "max_usd": row["max_usd"],
         }
@@ -124,8 +125,8 @@ class Tracker:
             client.log_artifacts(run_id, str(folder))
             if row["attempt_log"]:
                 self._trace(row, folder, run_id)
-        status = {agents.COMPLETED: "FINISHED", agents.FAILED: "FAILED",
-                  agents.UNAVAILABLE: "FAILED"}.get(row["state"], "KILLED")
+        status = {harnesses.COMPLETED: "FINISHED", harnesses.FAILED: "FAILED",
+                  harnesses.UNAVAILABLE: "FAILED"}.get(row["state"], "KILLED")
         client.set_terminated(run_id, status, end_time=_ms(row["ended"]))
         client.set_tag(run_id, "gradflo.complete", "true")
 
@@ -148,24 +149,30 @@ class Tracker:
                 "total_tokens": row["total_tokens"], "cache_read_input_tokens": row["cached_tokens"]})
         if row["cost_usd"] is not None:
             root.set_attribute("mlflow.llm.cost", {"total_cost": row["cost_usd"]})
+        harness = harnesses.HARNESSES[self.plan["definition"]["arms"][row["arm"]]["harness"]]
         for number, attempt in enumerate(row["attempt_log"], 1):
             here = folder / f"attempt-{number}"
             start, end = ns(attempt["started"]), ns(attempt["ended"])
+            prompt = {"prompt": (here / "prompt.txt").read_text(encoding="utf-8")}
             span = mlflow.start_span_no_context(
                 f"attempt {number}", span_type=SpanType.AGENT, parent_span=root, start_time_ns=start,
-                inputs={"prompt": (here / "prompt.txt").read_text(encoding="utf-8")})
+                inputs=prompt)
             by_tool = {}
-            for step in agents.read_steps(agents.read_events(here / "transcript.jsonl"), start, end):
+            first = prompt  # what the agent's first message answers
+            for step in harness.read_steps(agents.read_events(here / "transcript.jsonl"), start, end):
+                given = step["input"]
+                if step["kind"] == "model" and not step["parent"] and first:
+                    given, first = given or first, None
                 child = mlflow.start_span_no_context(
                     step["name"], span_type=SpanType.TOOL if step["kind"] == "tool" else SpanType.LLM,
-                    parent_span=by_tool.get(step["parent"], span), inputs=_clip(step["input"]),
+                    parent_span=by_tool.get(step["parent"], span), inputs=_clip(given),
                     start_time_ns=step["start"])
                 child.set_outputs(_clip(step["output"]))
                 child.end(end_time_ns=step["end"], status="ERROR" if step["error"] else "OK")
                 if step["id"]:
                     by_tool[step["id"]] = child
             span.set_outputs({k: attempt[k] for k in ("state", "error", "cost_usd")})
-            span.end(end_time_ns=end, status="OK" if attempt["state"] == agents.COMPLETED else "ERROR")
+            span.end(end_time_ns=end, status="OK" if attempt["state"] == harnesses.COMPLETED else "ERROR")
             if attempt["gate_passed"] is not None:
                 gate = mlflow.start_span_no_context(
                     "gate", span_type=SpanType.EVALUATOR, parent_span=root, start_time_ns=end)
@@ -173,8 +180,8 @@ class Tracker:
                 gate.end(end_time_ns=end + int(attempt["gate_seconds"] * 1e9))
         root.set_outputs({"state": row["state"], "error": row["error"], "cost_usd": row["cost_usd"]})
         root.end(end_time_ns=ns(row["ended"]),
-                 status="OK" if row["state"] == agents.COMPLETED else "ERROR")
-        if row["state"] in agents.COUNTED:
+                 status="OK" if row["state"] == harnesses.COMPLETED else "ERROR")
+        if row["state"] in harnesses.COUNTED:
             missed = [name for name, passed in row["checks"].items() if not passed]
             mlflow.log_feedback(
                 trace_id=root.trace_id, name="score", value=row["score"], source=SCORER,

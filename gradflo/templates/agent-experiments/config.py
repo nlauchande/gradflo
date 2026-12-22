@@ -8,7 +8,7 @@ import tomllib
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
-import agents
+from harnesses import HARNESSES, AgentConfig
 
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
@@ -31,7 +31,7 @@ class Source:
 class Arm:
     name: str
     files: Source
-    agent: agents.AgentConfig  # [agent], with this arm's own settings
+    agent: AgentConfig  # [agent], with this arm's own settings
     gate: Path | None = None  # looks at each attempt and can send it back
     max_attempts: int = 1
 
@@ -55,7 +55,7 @@ class Experiment:
     own_tests: list[str]  # runs the tests the agent wrote, if it was asked for any
     pass_score: float
     close_enough: float | None
-    agent: agents.AgentConfig
+    agent: AgentConfig
     arms: dict[str, Arm]
     tasks: dict[str, Task]
 
@@ -102,12 +102,7 @@ def load(config: str | Path) -> Experiment:
                        "score_timeout_seconds": 120, "own_tests": [], "pass_score": 1.0,
                        "close_enough": None, "agent": {}, "arms": ..., "tasks": ...}, path.name)
 
-    defaults = asdict(agents.AgentConfig())
-    agent = agents.AgentConfig(**_take(top["agent"], defaults, "[agent]"))
-    if agent.kind not in agents.KINDS:
-        raise ExperimentError(f"[agent] kind must be one of {', '.join(agents.KINDS)}.")
-    if agent.kind == "command" and not agent.command:
-        raise ExperimentError("[agent] needs a `command`.")
+    agent = AgentConfig(**_take(top["agent"], asdict(AgentConfig()), "[agent]"))
 
     def positive(name: str, value) -> None:
         if (not isinstance(value, (int, float)) or isinstance(value, bool)
@@ -124,7 +119,10 @@ def load(config: str | Path) -> Experiment:
     arms, tasks = {}, {}
     for table in top["arms"]:
         where = f"Arm {table.get('name', '?')}"
-        own = {k: getattr(agent, k) for k in ("model", "args", "max_usd_per_run")}
+        # Another harness has other models and arguments, so it does not get those of [agent].
+        same = table.get("harness", agent.harness) == agent.harness
+        own = {"harness": agent.harness, "max_usd_per_run": agent.max_usd_per_run,
+               **{k: getattr(agent if same else AgentConfig(), k) for k in ("model", "args", "command")}}
         values = _take(table, {"name": ..., **source, "remove": [], **own, "gate": "",
                                "max_attempts": 3 if table.get("gate") else 1}, where)
         gate = root / values["gate"] if values["gate"] else None
@@ -134,7 +132,12 @@ def load(config: str | Path) -> Experiment:
             raise ExperimentError(f"{where} has `max_attempts` but no `gate` to ask for another one.")
         positive("max_attempts", values["max_attempts"])
         positive("max_usd_per_run", values["max_usd_per_run"])
-        if agent.kind == "claude" and not values["model"]:
+        if values["harness"] not in HARNESSES:
+            raise ExperimentError(f"{where} has the harness {values['harness']!r}. It can be "
+                                  f"{', '.join(HARNESSES)}.")
+        if values["harness"] == "command" and not values["command"]:
+            raise ExperimentError(f"{where} needs a `command`, here or in [agent].")
+        if HARNESSES[values["harness"]].needs_model and not values["model"]:
             raise ExperimentError(f"{where} needs a `model`, here or in [agent], so that every run "
                                   "uses the same one.")
         arms[values["name"]] = Arm(

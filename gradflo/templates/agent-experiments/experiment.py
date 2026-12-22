@@ -45,6 +45,7 @@ import pandas as pd
 
 import agents
 import compare
+import harnesses
 from config import Arm, Experiment, ExperimentError, Source, Task, load
 from record import Record, now
 from tracking import Tracker
@@ -82,13 +83,13 @@ def definition(experiment: Experiment, sources: Sources, old: dict | None) -> di
         return {**origin, "version": before["version"] if known else sources.pin(source)}
 
     return {
-        "agent": {"kind": experiment.agent.kind, "command": experiment.agent.command,
-                  "timeout_seconds": experiment.agent.timeout_seconds},
+        "timeout_seconds": experiment.agent.timeout_seconds,
         "seed": experiment.seed, "own_tests": experiment.own_tests,
         "pass_score": experiment.pass_score, "close_enough": experiment.close_enough,
-        "arms": {n: {**describe("arms", n, a.files), "model": a.agent.model, "args": a.agent.args,
-                     "max_usd_per_run": a.agent.max_usd_per_run, "max_attempts": a.max_attempts,
-                     "gate": digest(a.gate) if a.gate else ""}
+        "arms": {n: {**describe("arms", n, a.files), "harness": a.agent.harness,
+                     "command": a.agent.command, "model": a.agent.model,
+                     "args": a.agent.args, "max_usd_per_run": a.agent.max_usd_per_run,
+                     "max_attempts": a.max_attempts, "gate": digest(a.gate) if a.gate else ""}
                  for n, a in experiment.arms.items()},
         "tasks": {n: {**describe("tasks", n, t.start), "prompt": digest(t.prompt),
                       "score": digest(t.score)} for n, t in experiment.tasks.items()},
@@ -123,6 +124,11 @@ def prepare(experiment: Experiment, record: Record, sources: Sources, *, save: b
             record.save_plan()
         return
 
+    try:
+        versions = {n: harnesses.HARNESSES[a.agent.harness].version(a.agent)
+                    for n, a in experiment.arms.items()}
+    except FileNotFoundError as exc:
+        raise ExperimentError(str(exc)) from None
     start_scores: dict[str, float] = {}
     for name, task in experiment.tasks.items():
         for arm in experiment.arms.values():
@@ -144,7 +150,7 @@ def prepare(experiment: Experiment, record: Record, sources: Sources, *, save: b
         "id": uuid.uuid4().hex, "name": experiment.name, "created": now(),
         "repeats": [experiment.repeats], "start_scores": start_scores,
         "project_commit": git("-C", str(experiment.root), "rev-parse", "HEAD", check=False).strip(),
-        "agent_version": agents.version(experiment.agent), "definition": new,
+        "agent_versions": versions, "definition": new,
     }
     if save:
         record.save_plan()
@@ -190,13 +196,16 @@ def status(experiment: Experiment, record: Record, state: str = "", cap_usd: flo
 
     models = {arm: sorted({r["model"] for r in rows if r["arm"] == arm and r["model"]})
               for arm in experiment.arms}
-    versions = sorted({r["agent_version"] for r in rows if r["agent_version"]})
+    of_arm = {name: arm.agent.harness for name, arm in experiment.arms.items()}
+    versions = {harness: sorted({r["agent_version"] for r in rows if of_arm[r["arm"]] == harness
+                                 and r["agent_version"]}) for harness in dict.fromkeys(of_arm.values())}
     warnings = []
     for arm, used in models.items():
         if len(used) > 1:
             warnings.append(f"The runs of {arm} used different models: {'; '.join(used)}.")
-    if len(versions) > 1:
-        warnings.append(f"The agent was updated during the experiment: {', '.join(versions)}.")
+    for harness, used in versions.items():
+        if len(used) > 1:
+            warnings.append(f"{harness} was updated during the experiment: {', '.join(used)}.")
     if len(record.plan.get("repeats", [])) > 1:
         raised = " to ".join(map(str, record.plan["repeats"]))
         warnings.append(f"The number of repeats was raised after the start ({raised}). "
@@ -222,7 +231,8 @@ def status(experiment: Experiment, record: Record, state: str = "", cap_usd: flo
         "planned": planned, "done": done, "repeats": repeats,
         "spent_usd": round(record.spent(), 6), "cap_usd": cap_usd or experiment.cap_usd,
         "pass_score": experiment.pass_score, "close_enough": experiment.close_enough,
-        "agent": experiment.agent.kind, "models": models, "agent_versions": versions,
+        "harnesses": of_arm,
+        "simulated": [n for n, h in of_arm.items() if harnesses.HARNESSES[h].simulated], "models": models, "agent_versions": versions,
         "states": states, "warnings": warnings, "results": str(record.folder),
     }
 
@@ -254,26 +264,26 @@ def attempt_task(experiment: Experiment, arm: Arm, task: Task, repeat: int, take
         attempt.update(asdict(outcome), ended=now(), gate_passed=None, gate_seconds=0.0,
                        gate_cost_usd=0.0, feedback="")
         log.append(attempt)
-        if outcome.state != agents.COMPLETED or not arm.gate:
+        if outcome.state != harnesses.COMPLETED or not arm.gate:
             return outcome.state, outcome.error, log
 
         asked = time.monotonic()
         try:
             answer = ask_gate(arm.gate, workspace, experiment.score_timeout_seconds)
         except ToolError as exc:  # says nothing about the arm, so the run is made again
-            return agents.UNAVAILABLE, str(exc), log
+            return harnesses.UNAVAILABLE, str(exc), log
         attempt.update(gate_passed=answer["pass"], feedback=answer["feedback"],
                        gate_cost_usd=answer["cost_usd"], gate_seconds=round(time.monotonic() - asked, 3))
         (here / "gate.json").write_text(json.dumps(answer, indent=2) + "\n", encoding="utf-8")
         if answer["pass"]:
-            return agents.COMPLETED, "", log
+            return harnesses.COMPLETED, "", log
         left -= limit if outcome.cost_usd is None else outcome.cost_usd + answer["cost_usd"]
         if number == arm.max_attempts:
-            return agents.REJECTED, f"the gate said no {number} times", log
+            return harnesses.REJECTED, f"the gate said no {number} times", log
         if left < limit / 10:  # too little to do anything with
-            return agents.REJECTED, f"the gate said no and {max(left, 0):.3f} USD was left", log
+            return harnesses.REJECTED, f"the gate said no and {max(left, 0):.3f} USD was left", log
         if time.monotonic() - began >= experiment.agent.timeout_seconds:
-            return agents.REJECTED, "the gate said no and no time was left", log
+            return harnesses.REJECTED, "the gate said no and no time was left", log
         prompt = (f"{task_text}\n\nAn earlier attempt is in this folder. A check sent it back:\n\n"
                   f"{answer['feedback']}\n")
 
@@ -299,7 +309,7 @@ def one_run(experiment: Experiment, record: Record, sources: Sources,
         state, error, attempts = attempt_task(experiment, arm, task, repeat, take, workspace, folder)
         ended = now()
         (folder / "changes.patch").write_text(changes(), encoding="utf-8", newline="\n")
-        if state in agents.COUNTED:
+        if state in harnesses.COUNTED:
             own_tests, printed = run_own_tests(experiment.own_tests, workspace,
                                                experiment.score_timeout_seconds)
             if experiment.own_tests:
@@ -332,7 +342,7 @@ def one_run(experiment: Experiment, record: Record, sources: Sources,
         "permission_denials": sum(a["permission_denials"] for a in attempts),
         "model": ", ".join(sorted({a["model"] for a in attempts if a["model"]})),
         "agent_version": next((a["agent_version"] for a in attempts if a["agent_version"]),
-                              record.plan["agent_version"]),
+                              record.plan["agent_versions"][arm_name]),
         "error": error,
         "looked_outside": any(here in t or json.dumps(here)[1:-1] in t for t in transcripts),
         "attempt_log": attempts,
@@ -359,7 +369,7 @@ def write_report(experiment: Experiment, record: Record, current: dict) -> dict:
             writer.writeheader()
             writer.writerows(rows)
     if len(table):
-        compare.figure(table, arms, tasks).savefig(folder / "scores.png", dpi=150)
+        compare.figure(table, arms, tasks, simulated=bool(current["simulated"])).savefig(folder / "scores.png", dpi=150)
     return result
 
 
@@ -394,10 +404,11 @@ def run(config: str | Path = "experiment.toml", *, cap_usd: float | None = None,
         left = [c for c in schedule(experiment, current["repeats"]) if c not in done]
         most = min(sum(limits[arm] for arm, *_ in left), max(0.0, cap - current["spent_usd"]))
         log(f"{len(left)} of {current['planned']} runs to go: {len(experiment.arms)} arms x "
-            f"{len(experiment.tasks)} tasks x {current['repeats']} repeats, agent {experiment.agent.kind}.")
+            f"{len(experiment.tasks)} tasks x {current['repeats']} repeats.")
         log(f"At most {most:.2f} USD more, with a cap of {cap:g} USD in all.")
         for name, about in record.plan["definition"]["arms"].items():
-            log(f"  arm   {name:<16} {about['version'][:12]:<12}  {about['model'] or 'default model'}, "
+            log(f"  arm   {name:<16} {about['version'][:12]:<12}  {about['harness']}, "
+                f"{about['model'] or 'default model'}, "
                 f"up to {about['max_usd_per_run']:g} USD a run"
                 + (f", gate {about['gate']}, up to {about['max_attempts']} attempts"
                    if about["gate"] else ""))
@@ -437,15 +448,15 @@ def run(config: str | Path = "experiment.toml", *, cap_usd: float | None = None,
                 log(f"  Could not copy to MLflow: {unsynced}")
             got = "no score" if row["score"] is None else f"score {row['score']:.2f}"
             cost = "cost unknown" if row["cost_usd"] is None else f"{row['cost_usd']:.3f} USD"
-            finished = len(order) - len(todo) + (row["state"] in agents.COUNTED)
+            finished = len(order) - len(todo) + (row["state"] in harnesses.COUNTED)
             log(f"  {finished:>3}/{len(order)}  {row['arm']} / {row['task']} / {row['repeat']}: "
                 f"{row['state'].replace('_', ' ')}, {got}, {cost}, {row['seconds']:.0f}s"
                 + (f", {row['attempts']} attempts" if row["attempts"] > 1 else "")
                 + (f"  ({row['error'].splitlines()[0][:120]})" if row["error"] else ""))
-            if row["state"] == agents.INTERRUPTED:
+            if row["state"] == harnesses.INTERRUPTED:
                 state = "interrupted"
                 break
-            if row["state"] == agents.UNAVAILABLE:
+            if row["state"] == harnesses.UNAVAILABLE:
                 out_of_reach += 1
                 if out_of_reach == TRIES:
                     state = "unavailable"

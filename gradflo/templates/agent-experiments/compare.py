@@ -190,6 +190,12 @@ def _number(value: float, decimals: int, *, sign: bool = False) -> str:
     return f"{value:{'+' if sign else ''},.{decimals}f}"
 
 
+def _interval(low: float, high: float, decimals: int) -> str:
+    if not math.isfinite(low) or not math.isfinite(high):
+        return "n/a"
+    return f"{_number(low, decimals, sign=True)} to {_number(high, decimals, sign=True)}"
+
+
 def report(status: dict, runs: pd.DataFrame, arms: list[str], tasks: list[str]) -> dict:
     """The results as a dictionary with a `markdown` version. `runs` holds the
     counted runs only; `status` is what `experiment.status` returns."""
@@ -200,16 +206,23 @@ def report(status: dict, runs: pd.DataFrame, arms: list[str], tasks: list[str]) 
     lines = [f"# {status['name']}", ""]
     if status["done"] < status["planned"]:
         lines += [f"**Partial: {status['done']} of {status['planned']} runs.**", ""]
-    lines += [f"{len(arms)} arms, {len(tasks)} tasks, {status['repeats']} repeats, "
-              f"agent {status['agent']}. Spent {status['spent_usd']:.2f} of "
-              f"{status['cap_usd']:.2f} USD.", "",
+    if status["simulated"]:
+        lines += [f"**Simulated data.** The runs of {', '.join(status['simulated'])} come from a fake "
+                  "agent that follows fixed odds. Its scores, costs and tokens are made up and say "
+                  "nothing about any real model.", ""]
+    harnesses = " and ".join(dict.fromkeys(status["harnesses"].values()))
+    lines += [f"{len(arms)} arms, {len(tasks)} tasks, {status['repeats']} repeats, run by {harnesses}. "
+              f"Spent {status['spent_usd']:.2f} of {status['cap_usd']:.2f} USD.", "",
               "## Is there a difference?", ""]
 
     main = [c for c in comparisons if c.metric == "score"]
     for c in main:
+        if c.verdict == TOO_FEW:
+            lines.append(f"- **{c.arm} vs {c.versus}: {c.verdict}.** "
+                         f"{_number(c.difference, 3, sign=True)} so far.")
+            continue
         numbers = (f"{_number(c.difference, 3, sign=True)} "
-                   f"(95% interval {_number(c.low, 3, sign=True)} to "
-                   f"{_number(c.high, 3, sign=True)}), p = {c.p_value:.3g}")
+                   f"(95% interval {_interval(c.low, c.high, 3)}), p = {c.p_value:.3g}")
         spread = f"Identical runs differ by {_number(c.spread, 3)} (standard deviation)."
         if c.verdict == CLEAR:
             better, worse = (c.arm, c.versus) if c.difference > 0 else (c.versus, c.arm)
@@ -270,8 +283,7 @@ def report(status: dict, runs: pd.DataFrame, arms: list[str], tasks: list[str]) 
         [[" ".join(filter(None, [names[c.metric][0], f"({names[c.metric][1]})" if names[c.metric][1] else ""])),
           f"{c.arm} vs {c.versus}", _number(c.difference, names[c.metric][2], sign=True),
           _number(c.spread, names[c.metric][2]),
-          f"{_number(c.low, names[c.metric][2], sign=True)} to "
-          f"{_number(c.high, names[c.metric][2], sign=True)}",
+          _interval(c.low, c.high, names[c.metric][2]),
           f"{c.p_value:.3g}", c.verdict] for c in comparisons])
 
     lines += ["## How the runs ended", ""]
@@ -286,7 +298,7 @@ def report(status: dict, runs: pd.DataFrame, arms: list[str], tasks: list[str]) 
             "cost_per_pass": money, "markdown": "\n".join(lines)}
 
 
-def figure(runs: pd.DataFrame, arms: list[str], tasks: list[str]) -> Figure:
+def figure(runs: pd.DataFrame, arms: list[str], tasks: list[str], *, simulated: bool = False) -> Figure:
     """Every run's score as a dot, one panel per task, with each arm's mean."""
     fig = Figure(figsize=(max(5.0, 1.1 * len(arms) * len(tasks) + 1.5), 3.6), layout="constrained")
     axes = fig.subplots(1, len(tasks), sharey=True, squeeze=False)[0]
@@ -300,8 +312,8 @@ def figure(runs: pd.DataFrame, arms: list[str], tasks: list[str]) -> Figure:
             step = min(0.12, 0.7 / same.size().max())
             beside = (same.cumcount() - (same.transform("size") - 1) / 2) * step
             ax.scatter(x + beside, scores, s=36, color="#2a78d6",
-                       alpha=0.75, edgecolor="white", linewidth=1, zorder=2)
-            ax.hlines(scores.mean(), x - 0.36, x + 0.36, color="#1f1f1d", linewidth=2, zorder=3)
+                       alpha=0.85, edgecolor="white", linewidth=1, zorder=2)
+            ax.hlines(scores.mean(), x - 0.36, x + 0.36, color="#1f1f1d", linewidth=2, zorder=1.5)
         ax.set_title(task, fontsize=10)
         ax.set_xticks(range(len(arms)), arms, rotation=0 if len(arms) < 4 else 30)
         ax.set_xlim(-0.6, len(arms) - 0.4)
@@ -310,5 +322,5 @@ def figure(runs: pd.DataFrame, arms: list[str], tasks: list[str]) -> Figure:
         ax.spines[["top", "right", "left"]].set_visible(False)
         ax.tick_params(length=0)
     axes[0].set_ylabel("Score")
-    fig.suptitle("Each dot is one run; the line is the mean", fontsize=10, color="#5c5b57")
+    fig.suptitle(("Simulated data. " if simulated else "") + "Each dot is one run; the line is the mean", fontsize=10, color="#5c5b57")
     return fig

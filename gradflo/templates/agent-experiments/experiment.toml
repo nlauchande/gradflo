@@ -12,14 +12,14 @@ close_enough = 0.1 # call two arms equally good if the gap is surely below this
 own_tests = ["{python}", "-m", "unittest"]
 
 [agent]
-kind = "fake"      # a stand-in that needs no model, to see how this works
+harness = "fake"   # a stand-in that needs no model, to see how this works
 timeout_seconds = 60
 max_usd_per_run = 0.10   # for all the attempts of a run together
 
 # For real runs, install Claude Code, sign in, and use this instead:
 #
 # [agent]
-# kind = "claude"
+# harness = "claude-code"
 # model = "claude-sonnet-5-6"
 # timeout_seconds = 900
 # max_usd_per_run = 0.50
@@ -28,10 +28,10 @@ max_usd_per_run = 0.10   # for all the attempts of a run together
 # # container or a machine you can throw away.
 # args = ["--permission-mode", "acceptEdits"]
 
-# The arms: the setups to compare. Each can set its own `model`, `args` and
-# `max_usd_per_run`; what it leaves out comes from [agent]. This example asks
-# whether a small model with guidance and a gate does as well as a large one,
-# given the same money.
+# The arms: the setups to compare. Each can set its own `harness`, `model`,
+# `args` and `max_usd_per_run`; what it leaves out comes from [agent]. This
+# example asks whether a small model with guidance and a gate does as well as a
+# large one, given the same money.
 [[arms]]
 name = "small"
 model = "fake-small"

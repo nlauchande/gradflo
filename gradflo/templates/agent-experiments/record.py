@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import agents
+import harnesses
 from config import ExperimentError
 
 
@@ -59,20 +60,20 @@ class Record:
 
     def counted(self) -> list[dict]:
         """The runs that say something about their arm."""
-        return [row for row in self.finished() if row["state"] in agents.COUNTED]
+        return [row for row in self.finished() if row["state"] in harnesses.COUNTED]
 
     def close_unfinished(self) -> None:
         """A run that was started but never ended was cut off with the machine or
         the process. Write that down; its cost is unknown."""
         for line in self.unfinished():
             self.add({
-                **line, "event": "finished", "ended": line["started"], "state": agents.INTERRUPTED,
+                **line, "event": "finished", "ended": line["started"], "state": harnesses.INTERRUPTED,
                 "error": "the experiment stopped during this run", "score": None, "passed": None,
                 "own_tests_passed": None, "checks": {}, "score_error": "", "attempts": 0,
                 "attempt_log": [], "cost_usd": None, "cost_counted_usd": line["max_usd"],
                 "seconds": 0.0, "total_tokens": None, "input_tokens": None, "cached_tokens": None,
                 "output_tokens": None, "turns": 0, "tool_calls": 0, "permission_denials": 0,
-                "model": "", "agent_version": self.plan["agent_version"], "looked_outside": False,
+                "model": "", "agent_version": self.plan["agent_versions"][line["arm"]], "looked_outside": False,
             })
 
     def spent(self) -> float:

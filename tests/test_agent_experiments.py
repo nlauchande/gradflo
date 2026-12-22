@@ -27,6 +27,7 @@ try:
     import agents
     import compare
     import experiment
+    import harnesses
 finally:
     sys.path.remove(str(TEMPLATE))
 
@@ -66,8 +67,8 @@ def project(folder, *, repeats=1, cap=10.0, agent="", arms=ARMS, tasks=("median"
     """A copy of the template with its own experiment.toml. Returns that file."""
     shutil.copytree(TEMPLATE, folder, dirs_exist_ok=True,
                     ignore=shutil.ignore_patterns("__pycache__", "results"))
-    if "kind" not in agent:
-        agent = f'kind = "fake"\n{agent}'
+    if "harness" not in agent:
+        agent = f'harness = "fake"\n{agent}'
     text = f'name = "{name}"\nrepeats = {repeats}\ncap_usd = {cap}\n{top}\n[agent]\n{agent}\n{arms}\n'
     text += "".join(f'[[tasks]]\nname = "{task}"\n' for task in tasks)
     (folder / "experiment.toml").write_text(text, encoding="utf-8")
@@ -100,7 +101,7 @@ def agent_script(config, code):
                       encoding="utf-8")
     command = json.dumps([sys.executable, str(script)])
     config.write_text(config.read_text(encoding="utf-8").replace(
-        'kind = "fake"', f'kind = "command"\ncommand = {command}'), encoding="utf-8")
+        'harness = "fake"', f'harness = "command"\ncommand = {command}'), encoding="utf-8")
     return script
 
 
@@ -177,6 +178,7 @@ def test_cost_per_pass_includes_the_runs_that_fail():
 
 # ------------------------------------------------- reading an agent's output ---
 
+CLAUDE_CODE = harnesses.HARNESSES["claude-code"]
 SAID = {"type": "assistant", "message": {"id": "1", "model": "m", "content": [],
                                          "usage": {"input_tokens": 5, "output_tokens": 2}}}
 
@@ -198,7 +200,7 @@ SAID = {"type": "assistant", "message": {"id": "1", "model": "m", "content": [],
              "api_error_status": 400, "total_cost_usd": 0.1}], 1, "failed", 0.1),
 ])
 def test_how_a_run_ended(events, code, state, cost):
-    outcome = agents.read_outcome(events, code)
+    outcome = CLAUDE_CODE.read_outcome(events, code)
     assert (outcome.state, outcome.cost_usd) == (state, cost)
 
 
@@ -207,7 +209,7 @@ def test_tokens_include_the_cache_and_subagents():
         "big": {"inputTokens": 10, "outputTokens": 5, "cacheReadInputTokens": 100,
                 "cacheCreationInputTokens": 20},
         "small": {"inputTokens": 1, "outputTokens": 1}}}
-    outcome = agents.read_outcome([SAID, result], 0)
+    outcome = CLAUDE_CODE.read_outcome([SAID, result], 0)
     assert outcome.tokens == {"input": 131, "cached": 100, "output": 6, "total": 137}
     assert outcome.model == "big, small"
 
@@ -227,7 +229,9 @@ def test_the_agent_gets_a_clean_environment(monkeypatch):
 @pytest.mark.parametrize("change, message", [
     (("repeats = 1", "repeats = 1\nrepeat = 2"), "unknown setting: repeat"),
     (("repeats = 1", "repeats = 0"), "`repeats` must be more than 0"),
-    (('kind = "fake"', 'kind = "claude"'), "needs a `model`"),
+    (('harness = "fake"', 'harness = "claude-code"'), "needs a `model`"),
+    (('harness = "fake"', 'harness = "codex"'), "It can be claude-code, fake, command"),
+    (('name = "b"', 'name = "b"\nharness = "command"'), "Arm b needs a `command`"),
     (('name = "b"', 'name = "a"'), "Two arms have the same name"),
     (('name = "b"', 'name = "b/c"'), "letters, digits"),
     (('name = "b"', 'name = "b"\nmax_attempts = 2'), "no `gate`"),
@@ -396,6 +400,8 @@ def test_an_empty_mlflow_is_filled_from_the_record(store, tmp_path):
     assert 0 <= scores["score"] <= 1
     names = [span.name for span in traces[0].data.spans]
     assert "Write" in names and "attempt 1" in names
+    said = [span for span in traces[0].data.spans if span.span_type == "LLM"]
+    assert "stats.py" in str(said[0].inputs) and "Wrote stats.py" in str(said[1].inputs)
     # The repeats are told apart, so MLflow's own comparison can pair them.
     evaluated = result["mlflow"]["evaluation_runs"]
     paired = mlflow.genai.compare_evaluations(evaluated["b"], evaluated["a"])
@@ -509,6 +515,50 @@ def test_a_model_and_a_limit_for_each_arm(tmp_path):
                                                 agent='model = "fake-small"\nmax_usd_per_run = 0.1')))
     assert [(a.agent.model, a.agent.max_usd_per_run) for a in loaded.arms.values()] == [
         ("fake-small", 0.1), ("fake-large", 0.2)]
+
+
+def test_a_harness_for_each_arm(store, tmp_path, monkeypatch):
+    """A new harness is one class. An arm that uses it does not get the model
+    and arguments meant for the harness in [agent]."""
+    class Other(harnesses.Fake):
+        def version(self, config):
+            return "other-1"
+
+        def read_outcome(self, events, returncode):  # one that never says what it cost
+            outcome = super().read_outcome(events, returncode)
+            outcome.cost_usd, outcome.agent_version = None, "other-1"
+            return outcome
+
+        def read_steps(self, events, start_ns, end_ns):
+            return [{"kind": "tool", "name": "other tool", "parent": None, "id": "1", "input": {},
+                     "output": "", "error": False, "start": start_ns, "end": end_ns}]
+
+    monkeypatch.setitem(harnesses.HARNESSES, "other", Other())
+    config = project(tmp_path / "p", agent='model = "fake-large"\nmax_usd_per_run = 0.3',
+                     arms='[[arms]]\nname = "a"\n[[arms]]\nname = "b"\nharness = "other"\n')
+    loaded = experiment.load(config).arms
+    assert [(a.agent.harness, a.agent.model) for a in loaded.values()] == [("fake", "fake-large"), ("other", "")]
+
+    result = go(config)
+
+    ends = {r["arm"]: r for r in finished(config)}
+    assert (ends["a"]["agent_version"], ends["b"]["agent_version"]) == ("fake-1", "other-1")
+    assert ends["b"]["cost_usd"] is None and ends["b"]["cost_counted_usd"] == 0.3
+    assert "run by fake and other" in result["markdown"]
+    assert "**Simulated data.** The runs of a, b come" in result["markdown"]  # nobody takes it for real
+    assert not any("updated during" in text for text in result["warnings"])
+    assert dict(zip(in_mlflow()["params.arm"], in_mlflow()["params.harness"])) == {"a": "fake", "b": "other"}
+    traces = mlflow.search_traces(
+        locations=[mlflow.get_experiment_by_name("gradflo-agents-t").experiment_id], return_type="list")
+    tools = {t.info.tags["arm"]: {s.name for s in t.data.spans} for t in traces}
+    assert "Write" in tools["a"] and "other tool" in tools["b"]
+
+
+def test_a_harness_that_is_not_installed_is_explained(tmp_path, monkeypatch):
+    monkeypatch.setattr(harnesses.shutil, "which", lambda name: None if name == "claude" else name)
+    config = project(tmp_path / "p", agent='harness = "claude-code"\nmodel = "m"')
+    with pytest.raises(experiment.ExperimentError, match="claude is not installed"):
+        go(config, dry_run=True)
 
 
 def _with_gate(config):
