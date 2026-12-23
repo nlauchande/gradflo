@@ -6,7 +6,7 @@
 <title>gradflo: a local machine learning environment in one command</title>
 <meta name="description" content="gradflo creates a machine learning project of your own from a starter template and starts JupyterLab and MLflow experiment tracking with one command, already wired together.">
 <meta property="og:title" content="gradflo">
-<meta property="og:description" content="A local machine learning environment that starts with one command: JupyterLab, MLflow and four starter templates.">
+<meta property="og:description" content="A local machine learning environment that starts with one command: JupyterLab, MLflow and five starter templates.">
 <meta property="og:type" content="website">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -105,7 +105,7 @@ uv run gradflo start">
 
 <section id="templates" class="alt">
   <div class="wrap">
-    <h2>Four starter templates</h2>
+    <h2>Five starter templates</h2>
     <p class="sub">Each one is a script that trains and logs to MLflow, and a notebook that walks through it: look at the data, train, compare runs, load the model back and predict. Pick one when you create a project, or pass <code>--template</code>, then change its <code>load_data</code> function to use your own data.</p>
     <div class="cards">
       <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/regression">
@@ -131,6 +131,12 @@ uv run gradflo start">
         <h3>Prompt a language model</h3>
         <p>Trace and score it on support tickets, with local Ollama or any OpenAI-compatible API.</p>
         <span class="meta"><code>openai</code>, installed for you</span>
+      </a>
+      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/agent-experiments">
+        <span class="tag">agent-experiments</span>
+        <h3>Compare coding agent setups</h3>
+        <p>Run an agent many times per setup, score it with hidden tests, and tell a real difference from luck.</p>
+        <span class="meta">Claude Code for real runs</span>
       </a>
     </div>
   </div>

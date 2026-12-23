@@ -37,6 +37,7 @@ class Template:
     script: str = "train.py"
     entry: str = "`load_data` function to use your own data."
     extra: str | None = None  # the gradflo extra with this template's libraries
+    git: bool = False  # the script itself uses git
 
 
 TEMPLATES = {t.name: t for t in (
@@ -45,6 +46,10 @@ TEMPLATES = {t.name: t for t in (
     Template("vision", "classify images with a small CNN (installs PyTorch)", extra="vision"),
     Template("llm", "prompt a language model, trace and score it", script="evaluate.py",
              entry="`PROMPTS`, and add your own examples to `tickets.csv`.", extra="llm"),
+    Template("agent-experiments", "run a coding agent many times and compare setups",
+             script="experiment.py",
+             entry="settings in `experiment.toml`, and add your own folders to `tasks/` and `arms/`.",
+             git=True),
 )}
 DEFAULT_TEMPLATE = "regression"
 PYTHON_VERSION = "3.13"  # uv installs it if the machine does not have it
@@ -155,10 +160,11 @@ def create(folder: Path, template: Template, *, git: bool = True) -> list[str]:
         "script": template.script,
         "entry": template.entry,
         # uv needs git in the image when gradflo itself comes from a git repository.
+        # So does a script that uses it.
         "docker_git": (
             "\nRUN apt-get update && apt-get install -y --no-install-recommends git \\\n"
-            "    && rm -rf /var/lib/apt/lists/*\n" if source and source.startswith("gradflo = { git")
-            else ""),
+            "    && rm -rf /var/lib/apt/lists/*\n"
+            if template.git or (source and source.startswith("gradflo = { git")) else ""),
     }
 
     shutil.copytree(TEMPLATE_FILES / template.name, folder, ignore=SKIP, dirs_exist_ok=True)
