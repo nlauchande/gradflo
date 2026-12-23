@@ -501,6 +501,20 @@ def test_a_message_that_breaks_the_server_code_does_not_end_the_session(deliveri
     assert first["error"]["code"] == -32603 and second["result"] == {}
 
 
+def test_every_answer_is_json_even_when_a_number_is_not(deliveries, tmp_path, monkeypatch):
+    tools = ts.Tools(deliveries, tmp_path / "log")
+    monkeypatch.setitem(deliveries.found.run.data.metrics, "mape", float("nan"))
+    described, = ask(tools, {"id": 1, "method": "tools/call", "params": {"name": "describe_model"}})
+    assert described["result"]["structuredContent"]["test_metrics"]["mape"] == "NaN"
+    bad_id, = ask(tools, b'{"jsonrpc": "2.0", "id": NaN, "method": "ping"}')
+    assert bad_id["error"]["code"] == -32600
+    # A model can answer NaN or infinity; that is not a prediction.
+    monkeypatch.setattr(deliveries, "score", lambda X: (np.array([np.nan]), None))
+    answer, = ask(tools, {"id": 2, "method": "tools/call", "params": {
+        "name": "predict", "arguments": {"inputs": GOOD, "units": UNITS}}})
+    assert answer["result"]["isError"] and "prediction" not in answer["result"]["structuredContent"]
+
+
 def test_a_real_mcp_client_can_use_it(project):
     python = python_with_mcp()
     if python is None:

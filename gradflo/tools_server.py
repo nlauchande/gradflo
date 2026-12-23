@@ -730,6 +730,10 @@ class ModelTool:
         if problems:
             return self.refusal(problems)
         predicted, proba = self.score(self.frame([row]))
+        if self.task != "classification" and isinstance(plain(predicted[0]), float) \
+                and not math.isfinite(predicted[0]):
+            return self.refusal([f"The model gave {predicted[0]} for these inputs, which is no "
+                                 "prediction."])
         first = proba[0] if proba is not None else None
         return {"status": "answered_with_warnings" if warnings else "answered",
                 "prediction": self.answer(predicted[0], first),
@@ -851,6 +855,8 @@ class Tools:
             result = {"status": "failed", "problems": [
                 f"The model could not answer ({type(exc).__name__}). No prediction was made."],
                 "model": self.model.trace()}
+        # NaN and Infinity are not JSON, and one of them would make the client drop the answer.
+        result = json.loads(json.dumps(result), parse_constant=str)
         call_id = str(uuid.uuid4())
         result = {"prediction_id" if name == "predict" else "call_id": call_id, **result}
         try:
@@ -890,6 +896,9 @@ def respond(tools: Tools, message: Any) -> dict | None:
     if "id" not in message:
         return None  # a notification
     request, method = message["id"], message["method"]
+    if not isinstance(request, (str, int, float, type(None))) or request != request or \
+            request in (math.inf, -math.inf):
+        return failure(None, -32600, "The id must be text or a number.")
     params = message.get("params") or {}
     if not isinstance(params, dict):
         return failure(request, -32602, "params must be an object.")
