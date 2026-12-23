@@ -45,6 +45,9 @@ TEMPLATES = {t.name: t for t in (
     Template("vision", "classify images with a small CNN (installs PyTorch)", extra="vision"),
     Template("llm", "prompt a language model, trace and score it", script="evaluate.py",
              entry="`PROMPTS`, and add your own examples to `tickets.csv`.", extra="llm"),
+    Template("nursery", "grow an agent's prompt with evals, and keep its family tree",
+             script="nursery.py",
+             entry="`AGENT`, the model it grows a prompt for. `desk.py` is the example agent."),
 )}
 DEFAULT_TEMPLATE = "regression"
 PYTHON_VERSION = "3.13"  # uv installs it if the machine does not have it
