@@ -84,7 +84,7 @@ A refusal looks like this:
 
 ## Where the ranges come from
 
-The server calls `load_data` in your project's `train.py` with the settings the run logged, then scores the test rows and compares the result with the metrics the run logged. Only if they match does it use the data. If your data or script has changed since, it says so, checks types only and gives no uncertainty range. The match needs at least one of `rmse`, `mae`, `r2`, `accuracy`, `f1` or `roc_auc` in the run, which both templates log.
+The server calls `load_data` in your project's `train.py` with the settings the run logged, then scores the test rows and compares the result with the metrics the run logged. Only if they match does it use the data. If the test rows have changed since, it says so, checks types only and gives no uncertainty range. A change to the training rows alone does not show: a category added there later would pass for one the model has seen. The match needs at least one of `rmse`, `mae`, `r2`, `accuracy`, `f1` or `roc_auc` in the run, which both templates log.
 
 The meaning of class numbers comes from `CLASS_NAMES` in `train.py`. Without it, the tools say that the meaning is not recorded.
 

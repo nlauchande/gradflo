@@ -209,6 +209,20 @@ def test_the_data_must_give_the_metrics_the_run_logged(project, tmp_path):
     assert tool.explain(GOOD, UNITS)["status"] == "refused"
 
 
+def test_it_does_not_claim_to_have_checked_the_training_rows(project, tmp_path):
+    # Only the test rows can be checked against the run: a vehicle added to the training rows
+    # later passes for one the model has seen, so the description has to say so.
+    root, runs = project
+    changed = tmp_path / "train.py"
+    changed.write_text((root / "train.py").read_text().replace(
+        "return train_test_split(X, y, test_size=test_size, random_state=seed)",
+        "a, b, c, d = train_test_split(X, y, test_size=test_size, random_state=seed)\n"
+        "    a.loc[a.index[0], 'vehicle'] = 'drone'\n    return a, b, c, d"))
+    tool = ts.ModelTool(runs["deliveries"], root, changed)
+    assert tool.predict({**GOOD, "vehicle": "drone"}, UNITS)["status"] == "answered"
+    assert "training rows alone would not show" in tool.describe()["ranges_come_from"]
+
+
 def test_load_data_gets_the_settings_of_the_run(project):
     root, runs = project
     tool = ts.ModelTool(runs["regression"], copy_without_settings(root),
@@ -585,6 +599,8 @@ def test_every_answer_is_json_even_when_a_number_is_not(deliveries, tmp_path, mo
     answer, = ask(tools, {"id": 2, "method": "tools/call", "params": {
         "name": "predict", "arguments": {"inputs": GOOD, "units": UNITS}}})
     assert answer["result"]["isError"] and "prediction" not in answer["result"]["structuredContent"]
+    monkeypatch.setattr(deliveries, "score", lambda X: (np.r_[20.0, np.full(len(X) - 1, np.inf)], None))
+    assert deliveries.explain(GOOD, UNITS)["status"] == "refused"
 
 
 def test_a_real_mcp_client_can_use_it(project):

@@ -680,8 +680,8 @@ class ModelTool:
             "uncertainty": uncertainty, "test_metrics": self.found.run.data.metrics,
             "training_rows": None if ref.problem else len(ref.X_train),
             "ranges_come_from": None if ref.problem else
-                "load_data in train.py, which still gives this run's logged "
-                + ", ".join(ref.checked),
+                "load_data in train.py, whose test rows still give this run's logged "
+                + ", ".join(ref.checked) + ". A change to the training rows alone would not show.",
             "notes": self.notes(), "model": self.trace(),
             "loaded_from": f"This project's own tracking store ({self.found.store}). A model file "
                            "can run code when loaded, so nothing else is accepted."}
@@ -734,6 +734,11 @@ class ModelTool:
                               "not change a number just to make it pass.",
                 "model": self.trace()}
 
+    def no_number(self, predicted: np.ndarray) -> str | None:
+        odd = [] if self.task == "classification" else [
+            v for v in map(plain, predicted) if isinstance(v, float) and not math.isfinite(v)]
+        return f"The model gave {odd[0]} for these inputs, which is no prediction." if odd else None
+
     def answer(self, predicted: Any, proba: np.ndarray | None) -> dict:
         predicted = plain(predicted)
         if self.task != "classification":
@@ -766,10 +771,8 @@ class ModelTool:
         if problems:
             return self.refusal(problems)
         predicted, proba = self.score(self.frame([row]))
-        if self.task != "classification" and isinstance(plain(predicted[0]), float) \
-                and not math.isfinite(predicted[0]):
-            return self.refusal([f"The model gave {predicted[0]} for these inputs, which is no "
-                                 "prediction."])
+        if problem := self.no_number(predicted):
+            return self.refusal([problem])
         first = proba[0] if proba is not None else None
         return {"status": "answered_with_warnings" if warnings else "answered",
                 "prediction": self.answer(predicted[0], first),
@@ -788,6 +791,8 @@ class ModelTool:
         typical = {c.name: c.typical for c in columns}
         rows = [row, {**row, **typical}] + [{**row, c.name: c.typical} for c in columns]
         predicted, proba = self.score(self.frame(rows))
+        if problem := self.no_number(predicted):
+            return self.refusal([problem])
         if self.task == "classification" and proba is not None:
             chosen = self.classes.index(plain(predicted[0]))
             values, measure = proba[:, chosen], f"probability of {self.label(self.classes[chosen])}"
