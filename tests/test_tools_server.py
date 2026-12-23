@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import shutil
@@ -471,6 +472,33 @@ def test_it_speaks_the_protocol_over_stdio(project, tmp_path):
     assert by_id[4]["result"]["isError"] is True  # "unit" is not an argument
     assert by_id[5]["error"]["code"] == -32602 and by_id[6]["error"]["code"] == -32601
     assert [json.loads(line)["client"] for line in log.read_text().splitlines()] == ["test"] * 2
+
+
+def ask(tools, *messages) -> list[dict]:
+    """Send messages to the server's loop; every answer has to be real JSON."""
+    out = io.BytesIO()
+    lines = [m if isinstance(m, bytes) else json.dumps({"jsonrpc": "2.0", **m}).encode()
+             for m in messages]
+    ts.serve(tools, lines, out)
+    return [json.loads(line, parse_constant=lambda c: pytest.fail(f"{c} is not JSON"))
+            for line in out.getvalue().splitlines()]
+
+
+@pytest.mark.parametrize("name", [["predict"], {"predict": 1}, None, 3])
+def test_a_tool_name_of_the_wrong_type_does_not_end_the_session(name, deliveries, tmp_path):
+    first, second = ask(ts.Tools(deliveries, tmp_path / "log"),
+                        {"id": 1, "method": "tools/call", "params": {"name": name}},
+                        {"id": 2, "method": "ping"})
+    assert first["id"] == 1 and first["error"]["code"] == -32602
+    assert second == {"jsonrpc": "2.0", "id": 2, "result": {}}
+
+
+def test_a_message_that_breaks_the_server_code_does_not_end_the_session(deliveries, tmp_path,
+                                                                        monkeypatch):
+    tools = ts.Tools(deliveries, tmp_path / "log")
+    monkeypatch.setattr(tools, "list", lambda: 1 / 0)
+    first, second = ask(tools, {"id": 1, "method": "tools/list"}, {"id": 2, "method": "ping"})
+    assert first["error"]["code"] == -32603 and second["result"] == {}
 
 
 def test_a_real_mcp_client_can_use_it(project):

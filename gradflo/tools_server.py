@@ -911,7 +911,7 @@ def respond(tools: Tools, message: Any) -> dict | None:
         result = {"tools": tools.list()}
     elif method == "tools/call":
         name = params.get("name")
-        if name not in {t["name"] for t in tools.list()}:
+        if not isinstance(name, str) or name not in {t["name"] for t in tools.list()}:
             return failure(request, -32602, f"There is no tool {str(name)[:60]!r}.")
         content, is_error = tools.call(name, params.get("arguments"))
         result = {"content": [{"type": "text", "text": json.dumps(content)}],
@@ -934,7 +934,11 @@ def serve(tools: Tools, lines: Any, out: Any) -> None:
         except (ValueError, RecursionError):
             answer = failure(None, -32700, "Not JSON.")
         else:
-            answer = respond(tools, message)
+            try:
+                answer = respond(tools, message)
+            except Exception:  # one bad message must not end the session
+                traceback.print_exc()
+                answer = failure(None, -32603, "The server could not handle this message.")
         if answer is not None:
             out.write(json.dumps(answer).encode() + b"\n")
             out.flush()
