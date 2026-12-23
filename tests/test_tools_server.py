@@ -26,6 +26,8 @@ from tools_server_comparison import call_tools, python_with_mcp
 HERE = Path(__file__).resolve().parent
 GOOD = {"distance": 6.0, "weight": 3.0, "stops": 2, "vehicle": "van", "rush_hour": False}
 UNITS = {"distance": "km", "weight": "kg"}
+# What MLflow and the scripts print is UTF-8, also where Windows would assume something else.
+UTF8 = {"text": True, "encoding": "utf-8", "errors": "replace"}
 
 
 @pytest.fixture(autouse=True)
@@ -46,7 +48,7 @@ def project(tmp_path_factory):
     """
     root = tmp_path_factory.mktemp("projects") / "made up deliveries"
     shutil.copytree(HERE / "made_up_deliveries", root, ignore=scaffold.SKIP)
-    (root / "pyproject.toml").write_text("")
+    (root / "pyproject.toml").write_text("", encoding="utf-8")
     env = local.child_env() | {"MLFLOW_DISABLE_TELEMETRY": "true"}
     server, uri, _ = local.start_mlflow(root / ".gradflo", 5600 + os.getpid() % 3000, env, root)
     runs = {}
@@ -58,7 +60,7 @@ def project(tmp_path_factory):
                  ["--model", "logreg"]),
                 ("regression", scaffold.TEMPLATE_FILES / "regression" / "train.py",
                  ["--model", "ridge", "--test-size", "0.3", "--seed", "7"])):
-            out = subprocess.run([sys.executable, str(script), *args], cwd=root, env=env, text=True,
+            out = subprocess.run([sys.executable, str(script), *args], cwd=root, env=env, **UTF8,
                                  capture_output=True, check=True).stdout
             runs[name] = out.split("MLflow run: ")[1].split()[0]
         register = ("import mlflow, sys; c = mlflow.MlflowClient(); "
@@ -195,7 +197,7 @@ def test_the_schema_comes_from_the_signature_and_the_training_data(project, deli
 
 def test_the_data_must_give_the_metrics_the_run_logged(project, tmp_path):
     root, runs = project
-    text = (root / "train.py").read_text()
+    text = (root / "train.py").read_text(encoding="utf-8")
     changed = tmp_path / "train.py"
     changed.write_text(text.replace("default_rng(7)", "default_rng(8)"))
     tool = ts.ModelTool(runs["deliveries"], root, changed)
@@ -214,7 +216,7 @@ def test_it_does_not_claim_to_have_checked_the_training_rows(project, tmp_path):
     # later passes for one the model has seen, so the description has to say so.
     root, runs = project
     changed = tmp_path / "train.py"
-    changed.write_text((root / "train.py").read_text().replace(
+    changed.write_text((root / "train.py").read_text(encoding="utf-8").replace(
         "return train_test_split(X, y, test_size=test_size, random_state=seed)",
         "a, b, c, d = train_test_split(X, y, test_size=test_size, random_state=seed)\n"
         "    a.loc[a.index[0], 'vehicle'] = 'drone'\n    return a, b, c, d"))
@@ -467,7 +469,7 @@ def test_every_call_is_logged_and_outcomes_can_be_matched(deliveries, tmp_path):
     tools.call("check_input", {"inputs": GOOD, "units": UNITS})
     tools.call("predict", "nonsense")
     lines = [json.loads(line, parse_constant=lambda c: pytest.fail(c))
-             for line in tools.log.read_text().splitlines()]
+             for line in tools.log.read_text(encoding="utf-8").splitlines()]
     assert [e["tool"] for e in lines] == ["predict", "predict", "describe_model",
                                           "explain_prediction", "check_input", "predict"]
     assert lines[0]["id"] == good["prediction_id"] and lines[1]["id"] == bad["prediction_id"]
@@ -483,7 +485,7 @@ def test_every_call_is_logged_and_outcomes_can_be_matched(deliveries, tmp_path):
 
 
 def test_no_answer_when_the_call_cannot_be_logged(deliveries, tmp_path):
-    (tmp_path / "file").write_text("")
+    (tmp_path / "file").write_text("", encoding="utf-8")
     tools = ts.Tools(deliveries, tmp_path / "file" / "calls.jsonl")
     answer, is_error = tools.call("predict", {"inputs": GOOD, "units": UNITS})
     assert is_error and "prediction" not in answer and "could not be logged" in answer["problems"][0]
@@ -512,7 +514,7 @@ def test_a_model_that_fails_does_not_stop_the_server(deliveries, tmp_path, monke
 def test_a_mistake_in_the_settings_is_reported(text, message, project, tmp_path):
     root = tmp_path / "copy"
     shutil.copytree(project[0], root)
-    (root / ts.SETTINGS).write_text(text)
+    (root / ts.SETTINGS).write_text(text, encoding="utf-8")
     with pytest.raises(ts.ToolError, match=message):
         ts.ModelTool(project[1]["deliveries"], root)
 
@@ -523,7 +525,7 @@ def test_a_mistake_in_the_settings_is_reported(text, message, project, tmp_path)
 def test_it_speaks_the_protocol_over_stdio(project, tmp_path):
     root, runs = project
     noisy = tmp_path / "train.py"  # prints must not end up in the protocol
-    noisy.write_text((root / "train.py").read_text() + "\nprint('hello from train.py')\n"
+    noisy.write_text((root / "train.py").read_text(encoding="utf-8") + "\nprint('hello from train.py')\n"
                      "import os; os.system('echo hello from a child process')\n")
     log = tmp_path / "calls.jsonl"
     messages = [
@@ -544,7 +546,7 @@ def test_it_speaks_the_protocol_over_stdio(project, tmp_path):
     config = ts.client_config(runs["deliveries"], root)["mcpServers"]["made-up-deliveries"]
     done = subprocess.run(
         [config["command"], *config["args"], "--script", str(noisy), "--log", str(log)],
-        input="\n".join(lines) + "\n", capture_output=True, text=True, cwd=tmp_path, timeout=120)
+        input="\n".join(lines) + "\n", capture_output=True, **UTF8, cwd=tmp_path, timeout=120)
     assert done.returncode == 0, done.stderr
     answers = [json.loads(line) for line in done.stdout.splitlines()]
     assert [a["id"] for a in answers] == [1, 2, None, None, None, "three", 4, 5, 6, 7]
@@ -557,7 +559,7 @@ def test_it_speaks_the_protocol_over_stdio(project, tmp_path):
     assert json.loads(good["content"][0]["text"]) == good["structuredContent"]
     assert by_id[4]["result"]["isError"] is True  # "unit" is not an argument
     assert by_id[5]["error"]["code"] == -32602 and by_id[6]["error"]["code"] == -32601
-    assert [json.loads(line)["client"] for line in log.read_text().splitlines()] == ["test"] * 2
+    assert [json.loads(line)["client"] for line in log.read_text(encoding="utf-8").splitlines()] == ["test"] * 2
 
 
 def ask(tools, *messages) -> list[dict]:
@@ -621,6 +623,6 @@ def test_a_real_mcp_client_can_use_it(project):
 
 def test_startup_problems_are_one_line_on_stderr(tmp_path):
     done = subprocess.run([sys.executable, "-m", "gradflo.tools_server", "/tmp/model",
-                           "--project", str(tmp_path)], capture_output=True, text=True)
+                           "--project", str(tmp_path)], capture_output=True, **UTF8)
     assert done.returncode == 2 and done.stdout == ""
     assert done.stderr.strip().splitlines()[-1].startswith("gradflo: '/tmp/model' is not a run ID")

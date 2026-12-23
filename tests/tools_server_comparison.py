@@ -47,7 +47,7 @@ def call_tools(python: str, run_id: str, root: Path, calls: list[tuple[str, dict
     config = next(iter(ts.client_config(run_id, root)["mcpServers"].values()))
     job = {**config, "calls": [{"name": n, "arguments": a} for n, a in calls]}
     done = subprocess.run([python, str(HERE / "mcp_client.py")], input=json.dumps(job),
-                          capture_output=True, text=True)
+                          capture_output=True, text=True, encoding="utf-8", errors="replace")
     if done.returncode:
         raise RuntimeError(done.stderr[-3000:])
     return json.loads(done.stdout)
@@ -178,7 +178,7 @@ def make_project(name: str, root: Path) -> str:
     """Create a project, train its model against a gradflo MLflow server, return the run ID."""
     if name == "deliveries":
         shutil.copytree(HERE / "made_up_deliveries", root, ignore=scaffold.SKIP)
-        (root / "pyproject.toml").write_text("")
+        (root / "pyproject.toml").write_text("", encoding="utf-8")
     else:
         scaffold.create(root, scaffold.TEMPLATES[name], git=False)
     env = local.child_env() | {"MLFLOW_DISABLE_TELEMETRY": "true"}
@@ -186,7 +186,7 @@ def make_project(name: str, root: Path) -> str:
     server, uri, _ = local.start_mlflow(root / ".gradflo", 5401, env, root)
     try:
         done = subprocess.run([sys.executable, "train.py"], cwd=root, capture_output=True,
-                              text=True, env=env | {"MLFLOW_TRACKING_URI": uri}, check=True)
+                              text=True, encoding="utf-8", errors="replace", env=env | {"MLFLOW_TRACKING_URI": uri}, check=True)
         return re.search(r"MLflow run: (\w{32})", done.stdout).group(1)
     finally:
         local.stop(server)

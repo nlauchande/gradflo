@@ -40,6 +40,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 from urllib.parse import unquote, urlparse
+from urllib.request import url2pathname
 
 # The server talks to the project's store and nothing else.
 os.environ.setdefault("MLFLOW_DISABLE_TELEMETRY", "true")
@@ -150,7 +151,7 @@ def find_model(model: str, root: Path) -> Found:
 
     location = info.artifact_location
     home = experiment.artifact_location.rstrip("/") + "/"
-    if not location.startswith(home) or ".." in unquote(location).split("/"):
+    if not location.startswith(home) or ".." in re.split(r"[\\/]", unquote(location)):
         raise ToolError(f"The files of {model} are outside this project's tracking store "
                         f"({location}), so they are not loaded.")
     if registered and entry.source not in (location, f"models:/{model_id}",
@@ -162,7 +163,8 @@ def find_model(model: str, root: Path) -> Found:
         if not folder.is_relative_to(artifacts) or not folder.is_dir():
             raise ToolError(f"The files of {model} are not in {artifacts}.")
     else:
-        path = unquote(urlparse(location).path) if location.startswith("file:") else location
+        path = (url2pathname(urlparse(location).path) if location.startswith("file:")
+                else location)
         if artifacts is not None and ("://" not in path) and \
                 not Path(path).resolve().is_relative_to(root.resolve()):
             raise ToolError(f"The files of {model} are outside this project ({location}), so they "
