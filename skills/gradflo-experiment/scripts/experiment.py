@@ -104,6 +104,9 @@ def compare(name: str, settings: dict, seeds: range) -> list[float]:
         base, other = score("baseline", BASELINE, seed), score(name, settings, seed)
         rows.append((base, other, sign * (other - base)))
         print(f"{seed:>6} {base:>10.4f} {other:>10.4f} {rows[-1][2]:>+10.4f}", flush=True)
+    if len(rows) > 1 and len(set(rows)) == 1:
+        sys.exit("Every seed gave the same scores, so this is one test and not several. Let the "
+                 "seed choose the test rows in load_data.")
     means = [statistics.mean(column) for column in zip(*rows)]
     print(f"{'mean':>6} {means[0]:>10.4f} {means[1]:>10.4f} {means[2]:>+10.4f}")
     return [row[2] for row in rows]
