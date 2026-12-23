@@ -182,7 +182,7 @@ class Reference:
     X_test: pd.DataFrame | None = None
     y_test: np.ndarray | None = None
     target: str | None = None
-    class_names: list[str] | None = None
+    class_names: dict[Any, str] | None = None
     about: str | None = None
     problem: str | None = None
     checked: list[str] = field(default_factory=list)
@@ -223,9 +223,12 @@ def load_reference(script: Path, run: Any, columns: list[str]) -> Reference:
         sys.path.remove(str(script.parent))
         sys.dont_write_bytecode = bytecode
     names = getattr(module, "CLASS_NAMES", None)
+    # A list names classes 0, 1, 2 and so on; a dict says itself which class each name is for.
+    names = (dict(enumerate(names)) if isinstance(names, (list, tuple)) else
+             names if isinstance(names, dict) else {})
     return Reference(X_train.reset_index(drop=True), X_test.reset_index(drop=True),
                      np.asarray(y_test), getattr(y_train, "name", None),
-                     [str(n) for n in names] if names else None, about_the_data(module.__doc__))
+                     {k: str(v) for k, v in names.items()} or None, about_the_data(module.__doc__))
 
 
 def recompute(name: str, y: np.ndarray, predicted: np.ndarray, proba: np.ndarray | None):
@@ -563,7 +566,7 @@ class ModelTool:
 
     def label(self, value: Any) -> str:
         names = self.reference.class_names
-        if names and self.classes == list(range(len(names))):
+        if names and set(self.classes) == set(names):
             return names[value]
         return str(value)
 

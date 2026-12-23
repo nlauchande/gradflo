@@ -11,6 +11,7 @@ import sqlite3
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import mlflow
 import numpy as np
@@ -310,6 +311,7 @@ def test_a_class_comes_with_its_meaning_and_the_classes_not_ruled_out(cancer):
     assert malignant["prediction"]["meaning"] == "malignant"
     assert set(malignant["prediction"]["probabilities"]) == {"malignant", "benign"}
     names = ref.class_names
+    assert names == {0: "malignant", 1: "benign"}
     given = [(a["uncertainty"]["possible_classes"], names[y]) for a, y in zip(answers, ref.y_test)
              if a["uncertainty"]["available"]]
     assert np.mean([truth in classes for classes, truth in given]) >= 0.9
@@ -321,6 +323,28 @@ def test_unnamed_classes_are_not_guessed(project, cancer, monkeypatch):
     assert "Do not guess" in " ".join(cancer.limits_of_use())
     row = cancer.reference.X_test.iloc[0].to_dict()
     assert cancer.predict(row, None)["prediction"]["meaning"] is None
+
+
+def script_with(folder: Path, body: str, n: int = 200) -> ts.Reference:
+    """What the server reads from a train.py with this body."""
+    script = folder / "train.py"
+    script.write_text(f"import numpy as np, pandas as pd\nrng, n = np.random.default_rng(0), {n}\n"
+                      "X = pd.DataFrame({'a': rng.random(n), 'b': rng.random(n)})\n"
+                      "y = pd.Series((X['a'] > 0.5).astype(int), name='y')\n" + body)
+    return ts.load_reference(script, SimpleNamespace(data=SimpleNamespace(params={})), ["a", "b"])
+
+
+SPLIT = "load_data = lambda: (X[:150], X[150:], y[:150], y[150:])\n"
+
+
+def test_a_dict_of_class_names_gives_each_class_its_own_name(cancer, tmp_path, monkeypatch):
+    names = script_with(tmp_path, SPLIT + "CLASS_NAMES = {1: 'benign', 0: 'malignant'}").class_names
+    monkeypatch.setattr(cancer.reference, "class_names", names)
+    assert [cancer.label(c) for c in (0, 1)] == ["malignant", "benign"]
+    # Names for other classes than the model has are not used.
+    monkeypatch.setattr(cancer.reference, "class_names",
+                        script_with(tmp_path, SPLIT + "CLASS_NAMES = {1: 'b', 2: 'm'}").class_names)
+    assert not cancer.named()
 
 
 def test_conformal_quantile():
