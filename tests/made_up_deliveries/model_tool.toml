@@ -1,0 +1,12 @@
+# What the data cannot say about itself. Every key is optional.
+predicts = "delivery time"
+unit = "minutes"
+not_for = "It is made-up data for a test. Do not plan a real delivery with it."
+
+[units]
+distance = "km"
+weight = "kg"
+
+[limits]
+distance = [0, 60]
+weight = [0, 50]
