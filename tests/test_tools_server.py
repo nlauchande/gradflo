@@ -287,6 +287,15 @@ def test_two_valued_numbers_are_codes_and_may_be_rounded():
     assert "never in the training data" in column.check(0)[1]
 
 
+def test_an_unseen_value_among_very_many_carries_a_warning():
+    column = ts.Column("suburb", "string")
+    column.learn(pd.Series([f"S{i}" for i in range(150)]))
+    assert column.allowed is None and "enum" not in column.schema()
+    assert column.check("S149") == ("S149", None, None)
+    value, problem, warning = column.check("Atlantis")
+    assert value == "Atlantis" and problem is None and "never in the training data" in warning
+
+
 # -------------------------------------------------------------- the answers ---
 
 

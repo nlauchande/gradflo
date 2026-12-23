@@ -323,6 +323,7 @@ class Column:
     stated: bool = False                       # the owner wrote the limits down
     seen: tuple[float, float] | None = None
     allowed: list[Any] | None = None
+    known: set[Any] | None = None              # every value seen, when they are too many to list
     typical: Any = None
 
     @property
@@ -338,7 +339,9 @@ class Column:
         if len(distinct) <= (2 if numeric else MAX_CATEGORIES):
             # A number that only ever took one or two values is a code, not a scale.
             self.allowed, self.typical = distinct, plain(values.mode().iloc[0])
-        elif numeric:
+        elif not numeric:
+            self.known = set(distinct)
+        else:
             low, high = distinct[0], distinct[-1]
             self.seen = (low, high)
             middle = float(values.median())
@@ -356,6 +359,9 @@ class Column:
         if self.seen:
             words.append(f"Training data ran from {show(self.seen[0])} to {show(self.seen[1])}; "
                          "outside that the answer carries a warning.")
+        if self.known:
+            words.append(f"Training data held {len(self.known):,} different values; any other "
+                         "carries a warning.")
         if self.limits:
             out["minimum"], out["maximum"] = self.limits
         if text := " ".join(filter(None, words)):
@@ -390,6 +396,9 @@ class Column:
                     gap and abs(value - a) <= gap / 100 for a in self.allowed):
                 return None, (f"{self.name} is {show(value)[:60]}, which was never in the training "
                               f"data. It has only seen {', '.join(map(show, self.allowed))}."), None
+        if self.known is not None and value not in self.known:
+            return value, None, (f"{self.name} is {show(value)[:60]}, which was never in the "
+                                 "training data.")
         if self.limits and not self.limits[0] <= value <= self.limits[1]:
             if self.stated:
                 return None, (f"{self.name} is {show(value)}, outside the limits the project "
@@ -640,6 +649,8 @@ class ModelTool:
                 entry["refused_outside"] = list(c.limits)
             if c.allowed:
                 entry["only_values_seen"] = c.allowed
+            if c.known:
+                entry["different_values_seen"] = len(c.known)
             if c.typical is not None:
                 entry["typical"] = c.typical
             inputs.append(entry)

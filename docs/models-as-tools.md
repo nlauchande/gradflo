@@ -67,9 +67,9 @@ uv run python -m gradflo.tools_server <run-id> --show
 | `explain_prediction` | Which inputs moved this one |
 | `check_input` | The same checks as `predict`, without predicting |
 
-`predict` **refuses** a missing or unknown column, a wrong type, a category that was not in the training data, a unit that is wrong, not given or not known to the project, and a number more than a whole range width outside the training data, since that is most likely another unit.
+`predict` **refuses** a missing or unknown column, a wrong type, a category that was not in the training data (for a column with up to 100 of them), a unit that is wrong, not given or not known to the project, and a number more than a whole range width outside the training data, since that is most likely another unit.
 
-It **answers with a warning and no uncertainty range** when a number is a little outside the training data, or when the numbers in the row do not fit together the way they did in every training row.
+It **answers with a warning and no uncertainty range** when a number is a little outside the training data, when a text value was not in the training data of a column with more than 100 different ones, or when the numbers in the row do not fit together the way they did in every training row.
 
 A refusal looks like this:
 
