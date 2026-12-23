@@ -11,6 +11,10 @@ How `gradflo-experiment` gets to an answer:
 
 ![Sketch of gradflo-experiment: write the plan, test the test, find the gap, try 3 splits, run 10 new splits, then answer yes, no or no clear difference. It stops early if the test is blind or nothing is left to gain.](../docs/images/skill-experiment.png)
 
+What `gradflo-model-tools` changes, in a trial with seven agents:
+
+![Sketch of a trial of gradflo-model-tools: given 6 deliveries of which the model can answer 2, agents with the skill gave 2 times and left 4 blank, and agents without it guessed.](../docs/images/skill-model-tools.png)
+
 ## Install
 
 In your gradflo project, with Node:
