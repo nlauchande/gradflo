@@ -441,8 +441,10 @@ def read_settings(root: Path) -> dict:
         if not all(isinstance(u, str) and u.strip() for u in units.values()):
             raise ValueError("every entry under [units] must be text")
         for name, pair in limits.items():
-            if not (isinstance(pair, list) and len(pair) == 2 and pair[0] < pair[1]):
-                raise ValueError(f"limits for {name} must be [lowest, highest]")
+            if not (isinstance(pair, list) and len(pair) == 2
+                    and all(type(v) in (int, float) and math.isfinite(v) for v in pair)
+                    and pair[0] < pair[1]):
+                raise ValueError(f"limits for {name} must be [lowest, highest], two plain numbers")
     except (ValueError, TypeError, AttributeError) as exc:
         raise ToolError(f"{path}: {exc}") from None
     unknown = set(settings) - {"predicts", "description", "not_for", "unit", "units", "limits"}

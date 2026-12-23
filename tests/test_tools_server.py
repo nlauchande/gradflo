@@ -421,6 +421,9 @@ def test_a_model_that_fails_does_not_stop_the_server(deliveries, tmp_path, monke
     ("[units]\ndistance = 3", "must be text"),
     ("[units]\nheight = 'm'", "names height"),
     ("[limits]\ndistance = [5, 1]", "must be \\[lowest, highest\\]"),
+    # Infinity is not JSON, so a client could not read the tool list.
+    ("[limits]\ndistance = [0, inf]", "two plain numbers"),
+    ("[limits]\ndistance = ['0', '60']", "two plain numbers"),
     ("unitz = 'km'", "unknown setting unitz"),
 ])
 def test_a_mistake_in_the_settings_is_reported(text, message, project, tmp_path):
