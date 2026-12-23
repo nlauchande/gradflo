@@ -162,6 +162,11 @@ def find_model(model: str, root: Path) -> Found:
         if not folder.is_relative_to(artifacts) or not folder.is_dir():
             raise ToolError(f"The files of {model} are not in {artifacts}.")
     else:
+        path = unquote(urlparse(location).path) if location.startswith("file:") else location
+        if artifacts is not None and ("://" not in path) and \
+                not Path(path).resolve().is_relative_to(root.resolve()):
+            raise ToolError(f"The files of {model} are outside this project ({location}), so they "
+                            "are not loaded.")
         try:
             folder = Path(mlflow.artifacts.download_artifacts(
                 artifact_uri=location, dst_path=tempfile.mkdtemp(prefix="gradflo-tool-")

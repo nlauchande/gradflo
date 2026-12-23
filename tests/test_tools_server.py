@@ -148,6 +148,20 @@ def test_a_store_entry_that_points_elsewhere_is_not_followed(change, project, tm
         ts.ModelTool("models:/delivery-time/1", root)
 
 
+def test_a_whole_experiment_that_points_elsewhere_is_not_followed(project, tmp_path, monkeypatch):
+    root, elsewhere = tmp_path / "copy", tmp_path / "elsewhere"
+    shutil.copytree(project[0], root)
+    shutil.copytree(root / ".gradflo" / "artifacts", elsewhere)
+    with sqlite3.connect(root / ".gradflo" / "mlflow.db") as db:
+        for table in ("experiments", "logged_models"):
+            assert db.execute(f"update {table} set artifact_location = replace(artifact_location, "
+                              "'mlflow-artifacts:', ?)", (elsewhere.as_uri(),)).rowcount
+    db.close()
+    monkeypatch.setattr(mlflow.pyfunc, "load_model", lambda *a, **k: pytest.fail("loaded"))
+    with pytest.raises(ts.ToolError, match="outside this project"):
+        ts.ModelTool(project[1]["deliveries"], root)
+
+
 def test_a_missing_store_or_run_is_one_plain_line(project, tmp_path):
     with pytest.raises(ts.ToolError, match="Train a model first"):
         ts.ModelTool("0" * 32, tmp_path)
