@@ -4,7 +4,7 @@ Two skills that teach a coding agent how to work in a gradflo project. They foll
 
 | Skill | Ask your agent | Needs |
 |---|---|---|
-| [`gradflo-model-tools`](gradflo-model-tools/SKILL.md) | "Let my agent call this model", "Is this prediction safe to use?" | The `gradflo.tools_server` module |
+| [`gradflo-model-tools`](gradflo-model-tools/SKILL.md) | "Let my agent call this model", "Is this prediction safe to use?" | An up-to-date gradflo, with `gradflo.tools_server` |
 | [`gradflo-experiment`](gradflo-experiment/SKILL.md) | "Is logistic regression better here?", "Does the detailed prompt help?" | Any gradflo project |
 
 How `gradflo-experiment` gets to an answer:

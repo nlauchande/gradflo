@@ -1,7 +1,6 @@
 """The skills in skills/: valid files, and nothing in them that gradflo does not have."""
 
 import ast
-import importlib.util
 import json
 import os
 import re
@@ -65,8 +64,6 @@ def test_settings_the_experiment_skill_names_are_arguments_of_train(template, se
     assert set(settings.split()) <= arguments
 
 
-@pytest.mark.skipif(importlib.util.find_spec("gradflo.tools_server") is None,
-                    reason="this gradflo has no tools_server")
 def test_what_the_model_tools_skill_says_is_in_the_server():
     source = (REPO / "gradflo" / "tools_server.py").read_text(encoding="utf-8")
     skill = text("gradflo-model-tools")
@@ -126,6 +123,11 @@ def test_experiment_does_not_call_equal_scores_a_difference(experiment):
 def test_experiment_stops_when_the_broken_setup_is_not_caught(experiment):
     result = experiment("check", "0.90 + (0.2 if n_estimators == 1 else 0)")
     assert result.returncode == 1 and "Do not go on" in result.stdout, result.stderr
+
+
+def test_experiment_does_not_count_one_fixed_split_as_many(experiment):
+    result = experiment("full", '(0.95 if model == "logreg" else 0.90) - seed % 7 / 1000')
+    assert result.returncode == 1 and "one test and not several" in result.stderr, result.stdout
 
 
 def test_experiment_refuses_to_compare_a_setup_with_itself(experiment):

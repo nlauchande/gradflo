@@ -25,6 +25,7 @@ Write `EXPERIMENT.md` in the project and show it to the user before running anyt
 - Metric: which, why it matters, and which direction is better
 - Smallest difference worth acting on: a number, from the user
 - Data: where it comes from, how many test rows
+- Split: random, by time or by group, and why
 - Seeds: small 0-2, full 100-109
 - Decision rule: wins needed out of how many seeds, and the smallest difference
 - Stop rule: most runs, most minutes, most money
@@ -34,6 +35,25 @@ Write `EXPERIMENT.md` in the project and show it to the user before running anyt
 The smallest difference worth acting on is the user's to choose. If they do not know, suggest one and mark it as your suggestion. If a run costs money (a hosted model, a cloud GPU), say how many calls it takes and get a yes first.
 
 Commit the file, and `uv.lock` with it, which the first `uv run` creates. If the plan changes later, add a dated line that says why. Do not rewrite it.
+
+### Rows with dates, or several rows for the same thing
+
+Look for this before you write the plan, and ask if the columns do not settle it. The templates split at random. If rows have an order in time, or one customer, patient or machine has several rows, a random split puts the future, or the same customer, in the training rows. The score is then too good for the cases the model will really meet, and the comparison can come out differently. Change the split in `load_data`:
+
+- **Several rows for the same thing:** use scikit-learn's `GroupShuffleSplit` with `random_state=seed`, so nothing is in both parts. The seeds in this skill work as they are.
+- **Time:** train on what came before a date and test on the period after it. One fixed date gives the same test rows for every seed, so ten seeds would be one test counted ten times. Let the seed pick the date:
+
+```python
+FIRST = 6  # periods to train on before the first test
+
+def load_data(test_size: float = 0.2, seed: int = 0):
+    ...  # X, y and `month`, a column of periods that sort in time order
+    test_month = sorted(month.unique())[FIRST + seed]
+    before, during = month < test_month, month == test_month
+    return X[before], X[during], y[before], y[during]
+```
+
+Seed 0 now tests the earliest period and each next seed a later one. Change the default seed from 42 to 0 wherever `train.py` has it, sweep with `--seed 0`, and in `experiment.py` set `FULL_SEEDS` to the later periods, such as `range(3, 13)`. With fewer periods, lower the number of seeds, not the share of wins, and say how few there were. Drop the date itself from the inputs unless the model should learn from it.
 
 ## 2. Pick the template
 
@@ -156,7 +176,7 @@ Add a result to `EXPERIMENT.md` and give the user the same, in this order:
 
 1. **Answer:** yes, no, or no clear difference. "No clear difference" is a real answer. It does not mean "equally good".
 2. **Numbers:** both means, the mean difference next to the smallest worth acting on, and wins out of seeds.
-3. **What was run:** seeds, number of runs, how many variants were tried, the data and the MLflow experiment name.
+3. **What was run:** how the rows were split and why, seeds, number of runs, how many variants were tried, the data and the MLflow experiment name.
 4. **What it does not show:** other data, other sizes, anything you did not test. Comparing two kinds of model at their default settings does not show which is better once tuned.
 5. **Next step:** one, or none.
 
