@@ -2,6 +2,8 @@
 
 Train a model in a gradflo project, and one command turns it into tools that any agent speaking MCP can call. The tools do more than predict: they refuse input they cannot read safely, warn when a case is unlike the training data, and say how sure the model can honestly claim to be.
 
+![Sketch: an agent asks for a prediction, Gradflo checks the input, and the answer is a number with a range, a number with a warning, or a refusal](images/model-as-agent-tool.png)
+
 This is a prototype. It is one new module, `gradflo/tools_server.py`, and nothing else in gradflo uses it yet.
 
 ## Why not just call the predict endpoint
