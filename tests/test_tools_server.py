@@ -347,6 +347,28 @@ def test_a_dict_of_class_names_gives_each_class_its_own_name(cancer, tmp_path, m
     assert not cancer.named()
 
 
+def test_rows_the_model_was_trained_on_do_not_set_the_range(deliveries, tmp_path, monkeypatch):
+    # Every test row but 40 is a training row, on which the error is far too small.
+    ref = script_with(tmp_path, "load_data = lambda: (X[:160], X[100:], y[:160], y[100:])\n")
+    assert ref.unseen.sum() == 40 and not ref.unseen[:60].any()
+    monkeypatch.setattr(deliveries.reference, "unseen", np.arange(160) >= 60)
+    before = deliveries.cut, deliveries.coverage
+    try:
+        deliveries.learn()
+        ref = deliveries.reference
+        errors = np.sort(np.abs(ref.y_test - deliveries.score(ref.X_test)[0])[60:])
+        assert deliveries.cut == pytest.approx(errors[90])  # the ceil(101 * 0.9) = 91st of 100
+        assert deliveries.describe()["uncertainty"]["held_out_rows"] == 100
+        monkeypatch.setattr(ref, "unseen", np.arange(160) >= 160)
+        deliveries.learn()
+        answer = deliveries.predict(GOOD, UNITS)["uncertainty"]
+        assert not answer["available"] and "160 test rows were also training rows" in answer["reason"]
+    finally:
+        monkeypatch.undo()
+        deliveries.learn()
+    assert (deliveries.cut, deliveries.coverage) == before
+
+
 def test_conformal_quantile():
     scores = np.arange(1, 100)  # 99 rows: the ceil(100 * 0.9) = 90th smallest
     assert ts.conformal_quantile(scores) == 90

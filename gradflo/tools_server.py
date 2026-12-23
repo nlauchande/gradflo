@@ -181,6 +181,7 @@ class Reference:
     X_train: pd.DataFrame | None = None
     X_test: pd.DataFrame | None = None
     y_test: np.ndarray | None = None
+    unseen: np.ndarray | None = None  # which test rows are not also training rows
     target: str | None = None
     class_names: dict[Any, str] | None = None
     about: str | None = None
@@ -195,6 +196,15 @@ def about_the_data(doc: str | None) -> str | None:
         if text.startswith("Data:"):
             return re.sub(r"\s*To use your own data.*$", "", text)
     return None
+
+
+def not_in(train: tuple[pd.DataFrame, Any], test: tuple[pd.DataFrame, Any]) -> np.ndarray:
+    """Which test rows, answer included, are not also in the training rows."""
+    def keys(X: pd.DataFrame, y: Any) -> pd.Series:
+        table = X.reset_index(drop=True).assign(**{"the answer": np.asarray(y)})
+        return pd.util.hash_pandas_object(table.astype({
+            c: str for c in table if table[c].dtype == object}), index=False)
+    return ~keys(*test).isin(keys(*train)).to_numpy()
 
 
 def load_reference(script: Path, run: Any, columns: list[str]) -> Reference:
@@ -215,6 +225,7 @@ def load_reference(script: Path, run: Any, columns: list[str]) -> Reference:
         X_train, X_test, y_train, y_test = load(**kwargs)
         if list(X_train.columns) != columns or list(X_test.columns) != columns:
             raise ValueError("its columns are not the model's inputs")
+        unseen = not_in((X_train, y_train), (X_test, y_test))
     except Exception as exc:  # the project's own code: anything can go wrong in it
         traceback.print_exc()
         return Reference(problem=f"load_data in {script.name} could not be used "
@@ -227,7 +238,7 @@ def load_reference(script: Path, run: Any, columns: list[str]) -> Reference:
     names = (dict(enumerate(names)) if isinstance(names, (list, tuple)) else
              names if isinstance(names, dict) else {})
     return Reference(X_train.reset_index(drop=True), X_test.reset_index(drop=True),
-                     np.asarray(y_test), getattr(y_train, "name", None),
+                     np.asarray(y_test), unseen, getattr(y_train, "name", None),
                      {k: str(v) for k, v in names.items()} or None, about_the_data(module.__doc__))
 
 
@@ -540,11 +551,15 @@ class ModelTool:
             self.no_range = ("There is no uncertainty range: the model gives no probabilities "
                              "and is not a scikit-learn style regressor.")
             return
+        # A model's error on a row it was trained on says nothing about new cases.
+        scores, lowest = scores[ref.unseen], lowest[ref.unseen]
         self.cut = conformal_quantile(scores)
         self.coverage = halves_coverage(scores, lowest)
         if self.cut is None:
+            also = len(ref.unseen) - len(scores)
             self.no_range = (f"There is no uncertainty range: {len(scores)} held-out rows are "
-                             f"too few for {LEVEL:.0%}.")
+                             f"too few for {LEVEL:.0%}"
+                             + (f", as {also} test rows were also training rows." if also else "."))
 
     def frame(self, rows: list[dict]) -> pd.DataFrame:
         X = pd.DataFrame(rows, columns=self.names)
@@ -636,7 +651,7 @@ class ModelTool:
                 "measured_coverage": round(self.coverage, 3) if self.coverage else None,
                 "measured_how": "500 random splits of the held-out rows, calibrating on one half "
                                 "and counting on the other",
-                "held_out_rows": len(ref.y_test),
+                "held_out_rows": int(ref.unseen.sum()),
                 "means": "Over many cases like the training data, about this share of true values "
                          "fall in the range. It is not a promise about any one case, and it is "
                          "withheld when an input is unlike the training data."}

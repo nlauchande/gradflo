@@ -117,7 +117,7 @@ For a number it is split conformal: the prediction plus or minus the error that 
 | Classification template | 90% | 98.3% | 95% to 100% | 1.07 classes on average |
 | Made-up deliveries | 90% | 90.4% | 81% to 96% | 27 minutes wide |
 
-The regression template's range is so wide that it says plainly how little that model knows about one patient. The coverage is an average over cases like the training data, not a promise about any one case. The width is the same for easy and hard cases. The range is withheld whenever there is a warning.
+The regression template's range is so wide that it says plainly how little that model knows about one patient. The coverage is an average over cases like the training data, not a promise about any one case. The width is the same for easy and hard cases. The range is withheld whenever there is a warning. Test rows that are also training rows, answer included, are left out of it, since a model's error on a row it was trained on is too small.
 
 ## The explanation
 
