@@ -8,6 +8,7 @@ license = "MIT"
 license-files = ["LICENSE"]
 # The libraries every gradflo project gets.
 dependencies = [
+    "duckdb>=2.0.1",
     "ipywidgets>=8.1.9",
     "jupyterlab>=4.7.0",
     "matplotlib>=3.11.2",
