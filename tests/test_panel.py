@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import time
 import urllib.error
 import urllib.request
@@ -12,7 +13,7 @@ import urllib.request
 import mlflow
 import pytest
 
-from gradflo import cli, local, panel
+from gradflo import cli, local, panel, scaffold
 
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 TOKEN = "test-token"
@@ -134,3 +135,81 @@ def test_deploy_serves_the_model_and_stop_ends_it(served, trained):
     assert request(base, "/api/deployments/stop", {"id": dep["id"]})[0] == 200
     assert proc.poll() is not None
     assert json.loads(request(base, "/api/status")[1])["deployments"] == []
+
+
+# -------------------------------------------------------------- features ---
+
+
+def add_features(root):
+    for name in ("features", "tables"):
+        shutil.copytree(scaffold.TEMPLATE_FILES / "feature-store" / name, root / name)
+
+
+def test_features_need_the_token_and_may_be_missing(served):
+    _, base, _ = served
+    assert request(base, "/api/features", token=None)[0] == 403
+    assert request(base, "/api/duckdb/open", {}, token=None)[0] == 403
+    assert json.loads(request(base, "/api/status")[1])["features_stamp"] is None
+    assert json.loads(request(base, "/api/features")[1])["groups"] == []
+
+
+def test_features_show_their_values_and_who_approved_them(served):
+    p, base, _ = served
+    add_features(p.root)
+    stamp = json.loads(request(base, "/api/status")[1])["features_stamp"]
+    data = json.loads(request(base, "/api/features")[1])
+    group = data["groups"][0]
+    assert (group["name"], group["state"], group["dates"]) == (
+        "airport_recent", "approved", "checked")
+    assert group["features"][0]["name"] == "airport_delay_3h" and group["by"]
+    assert group["preview"]["rows"][0] == ["LGA", "2014-01-01 03:00", "4.125", "8"]
+
+    # An edit shows up, and says that the approval no longer holds.
+    query = p.root / "features" / "airport_recent.sql"
+    query.write_text(query.read_text().replace("INTERVAL 3 HOUR", "INTERVAL 2 HOUR"))
+    assert json.loads(request(base, "/api/status")[1])["features_stamp"] != stamp
+    assert json.loads(request(base, "/api/features")[1])["groups"][0]["state"] == "changed"
+
+    query.unlink()
+    assert "airport_recent.sql is missing" in json.loads(request(base, "/api/features")[1])["error"]
+
+
+@pytest.mark.skipif("GRADFLO_TEST_DUCKDB_UI" not in os.environ,
+                    reason="set GRADFLO_TEST_DUCKDB_UI=1; it needs the internet")
+def test_duckdb_ui_opens_locked_and_closes(served):
+    p, base, _ = served
+    add_features(p.root)
+    (p.root / "secret.csv").write_text("word\nhush\n")
+    assert request(base, "/api/duckdb/open", {})[0] == 200
+    deadline = time.monotonic() + 90
+    while (ui := json.loads(request(base, "/api/status")[1])["duckdb"])["state"] == "starting":
+        assert time.monotonic() < deadline
+        time.sleep(0.5)
+    assert ui["state"] == "running", ui.get("error")
+
+    def ask(sql, origin=ui["url"].rstrip("/")):
+        req = urllib.request.Request(ui["url"] + "ddb/run", data=sql.encode(),
+                                     headers={"Origin": origin})
+        try:
+            with LOCAL.open(req, timeout=30) as response:
+                return response.status, response.read()
+        except urllib.error.HTTPError as exc:
+            return exc.code, exc.read()
+
+    with LOCAL.open(ui["url"], timeout=30) as page:
+        assert b"<html" in page.read().lower()
+    # The features are there, and another website cannot ask for them.
+    status, body = ask("SELECT 'plane ' || max(plane_last_arr_delay)::INT AS worst "
+                       "FROM features.plane_last_arrival")
+    assert status == 200 and b"plane 1" in body, body[:300]
+    assert ask("SELECT 1", origin="https://example.com")[0] == 401
+    # Nothing else can be read, written or switched back on.
+    assert b"hush" not in ask(f"SELECT * FROM read_csv('{(p.root / 'secret.csv').as_posix()}')")[1]
+    ask(f"COPY (SELECT 1) TO '{(p.root / 'out.csv').as_posix()}'")
+    assert not (p.root / "out.csv").exists()
+    assert b"locked" in ask("SET enable_external_access = true")[1]
+
+    assert request(base, "/api/duckdb/close", {})[0] == 200
+    assert json.loads(request(base, "/api/status")[1])["duckdb"] is None
+    with pytest.raises(OSError):
+        LOCAL.open(ui["url"], timeout=3)
