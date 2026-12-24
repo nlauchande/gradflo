@@ -1,0 +1,62 @@
+# The features of this project. `gradflo features draft` adds what it finds and
+# never changes what is here. Edit it, then run `gradflo features approve`.
+#
+# time           the column that says when a value became known
+# written        the column that says when the row was written, if there is one
+# max_age_hours  how old a value may be before it no longer counts
+#
+# A time without a zone counts as UTC. A date without a time counts as known
+# from the start of that day.
+
+store = "duckdb"
+
+# Your files, and when each of their rows became known.
+
+[files.flights]
+path = "tables/flights.parquet"
+time = "predict_at"
+
+[files.departures]
+path = "tables/departures.parquet"
+time = "left_at"
+
+[files.arrivals]
+path = "tables/arrivals.parquet"
+time = "landed_at"
+
+[files.weather]
+path = "tables/weather.parquet"
+time = "measured_at"
+
+# The features: calculated by a query, or ready-made in a file.
+
+[features.airport_recent]
+sql = "features/airport_recent.sql"
+key = "origin"
+time = "known_at"
+max_age_hours = 3
+columns = ["airport_delay_3h", "airport_departures_3h"]
+
+[features.plane_last_arrival]
+sql = "features/plane_last_arrival.sql"
+key = "tailnum"
+time = "landed_at"
+max_age_hours = 48
+columns = ["plane_last_arr_delay"]
+
+[features.weather]
+file = "weather"
+key = "origin"
+time = "measured_at"
+max_age_hours = 6
+columns = ["temp", "wind_speed", "visib", "precip", "pressure", "humid"]
+
+# What a model trains on: one row per prediction, and the features it may use.
+
+[lists.flight_delay_v1]
+rows = "flights"
+time = "predict_at"
+features = [
+    "airport_delay_3h", "airport_departures_3h", "plane_last_arr_delay",
+    "temp", "wind_speed", "visib", "precip", "pressure", "humid",
+]
