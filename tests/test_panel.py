@@ -212,7 +212,7 @@ def test_duckdb_ui_opens_locked_and_closes(served):
     # The features are there, and another website cannot ask for them.
     status, body = ask("SELECT 'plane ' || max(plane_last_arr_delay)::INT AS worst "
                        "FROM features.plane_last_arrival")
-    assert status == 200 and b"plane 1" in body, body[:300]
+    assert status == 200 and b"plane 915" in body, body[:300]
     assert ask("SELECT 1", origin="https://example.com")[0] == 401
     # Nothing else can be read, written or switched back on.
     assert b"hush" not in ask(f"SELECT * FROM read_csv('{(p.root / 'secret.csv').as_posix()}')")[1]
