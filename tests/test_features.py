@@ -264,10 +264,14 @@ def test_draft_guesses_and_leaves_your_edits_alone(shop, capsys):
 
 
 def test_a_run_records_the_features_it_used(flights, tmp_path):
+    before = mlflow.get_tracking_uri()
     mlflow.set_tracking_uri(f"sqlite:///{(tmp_path / 'runs.db').as_posix()}")
-    with mlflow.start_run() as run:
-        load(LIST)
-    tags = mlflow.get_run(run.info.run_id).data.tags
+    try:
+        with mlflow.start_run() as run:
+            load(LIST)
+        tags = mlflow.get_run(run.info.run_id).data.tags
+    finally:
+        mlflow.set_tracking_uri(before)  # other tests share this process
     assert tags["gradflo.feature_list"] == LIST and tags["gradflo.feature_store"] == "duckdb"
     assert "plane_last_arr_delay" in tags["gradflo.features"] and tags["gradflo.features_version"]
 
