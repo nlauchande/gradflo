@@ -29,13 +29,15 @@ def open_project(root: Path):
     con.execute("SET timezone = 'UTC'")
     for schema in ("files", "features"):
         con.execute(f"CREATE SCHEMA {schema}")
-    con.execute("USE files")
     for f in project.files.values():
-        con.execute(f"CREATE VIEW {store.q(f.name)} AS SELECT * FROM {store.reader(f.path)}")
+        con.execute(f"CREATE VIEW files.{store.q(f.name)} AS SELECT * FROM {store.reader(f.path)}")
     for g in project.groups.values():
         columns = ", ".join(map(store.q, (*g.key, g.time, *g.columns)))
-        store.run(con, f"CREATE VIEW features.{store.q(g.name)} AS "
-                        f"SELECT {columns} FROM {store.relation(g)}", g.name)
+        # The UI asks from connections of its own, so say where each file is.
+        files = ", ".join(f"{store.q(n)} AS (SELECT * FROM memory.files.{store.q(n)})"
+                          for n in (g.uses or (g.file,)))
+        store.run(con, f"CREATE VIEW features.{store.q(g.name)} AS WITH {files} "
+                       f"SELECT {columns} FROM {store.relation(g)}", g.name)
     return con, project
 
 

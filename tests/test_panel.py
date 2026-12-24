@@ -13,7 +13,7 @@ import urllib.request
 import mlflow
 import pytest
 
-from gradflo import cli, local, panel, scaffold
+from gradflo import cli, duckdb_ui, local, panel, scaffold
 
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 TOKEN = "test-token"
@@ -172,6 +172,17 @@ def test_features_show_their_values_and_who_approved_them(served):
 
     query.unlink()
     assert "airport_recent.sql is missing" in json.loads(request(base, "/api/features")[1])["error"]
+
+
+def test_duckdb_ui_sees_files_and_features_from_any_connection(tmp_path):
+    add_features(tmp_path)
+    con, project = duckdb_ui.open_project(tmp_path)
+    other = con.cursor()
+    other.execute("ATTACH ':memory:' AS elsewhere; USE elsewhere")  # as the UI does for itself
+    for schema, names in (("files", project.files), ("features", project.groups)):
+        for name in names:
+            count = other.execute(f"SELECT count(*) FROM memory.{schema}.{name}").fetchall()[0][0]
+            assert count > 1000
 
 
 @pytest.mark.skipif("GRADFLO_TEST_DUCKDB_UI" not in os.environ,
