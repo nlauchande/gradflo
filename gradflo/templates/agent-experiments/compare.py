@@ -213,6 +213,10 @@ def report(status: dict, runs: pd.DataFrame, arms: list[str], tasks: list[str]) 
     harnesses = " and ".join(dict.fromkeys(status["harnesses"].values()))
     lines += [f"{len(arms)} arms, {len(tasks)} tasks, {status['repeats']} repeats, run by {harnesses}. "
               f"Spent {status['spent_usd']:.2f} of {status['cap_usd']:.2f} USD.", "",
+              "Every run was held to: " + "; ".join(
+                  f"{arm} to {' '.join(filter(None, [held['harness'], held['version']]))}"
+                  + (f" with {held['model']}" if held["model"] else "")
+                  for arm, held in status["held_to"].items()) + ".", "",
               "## Is there a difference?", ""]
 
     main = [c for c in comparisons if c.metric == "score"]
