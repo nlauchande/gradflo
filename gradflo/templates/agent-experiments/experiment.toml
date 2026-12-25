@@ -20,7 +20,8 @@ max_usd_per_run = 0.10   # for all the attempts of a run together
 #
 # [agent]
 # harness = "claude-code"
-# model = "claude-sonnet-5-6"
+# version = "2.1.358"           # what `claude --version` says; nothing runs on another
+# model = "claude-sonnet-5-6"   # the full name; `sonnet` changes with Claude Code
 # timeout_seconds = 900
 # max_usd_per_run = 0.50
 # # Lets the agent edit files, and refuses commands that would need a yes. To
@@ -28,8 +29,8 @@ max_usd_per_run = 0.10   # for all the attempts of a run together
 # # container or a machine you can throw away.
 # args = ["--permission-mode", "acceptEdits"]
 
-# The arms: the setups to compare. Each can set its own `harness`, `model`,
-# `args` and `max_usd_per_run`; what it leaves out comes from [agent]. This
+# The arms: the setups to compare. Each can set its own `harness`, `version`,
+# `model`, `args` and `max_usd_per_run`; what it leaves out comes from [agent]. This
 # example asks whether a small model with guidance and a gate does as well as a
 # large one, given the same money.
 [[arms]]

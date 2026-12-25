@@ -103,6 +103,7 @@ class Tracker:
             "score_version": plan["tasks"][row["task"]]["score"],
             "harness": plan["arms"][row["arm"]]["harness"], "agent_version": row["agent_version"],
             "model": row["model"] or plan["arms"][row["arm"]]["model"],
+            "model_asked": plan["arms"][row["arm"]]["model"], "main_model": row["main_model"],
             "max_usd": row["max_usd"],
         }
         started = _ms(row["started"])

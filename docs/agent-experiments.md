@@ -39,7 +39,7 @@ Everything is in `experiment.toml`; the comments in it cover each setting.
 
 **An arm** takes its defaults from `[agent]` and can set its own:
 
-- `harness`, `model`, `args` and `max_usd_per_run`. An arm with another harness than `[agent]` does not take its model and arguments from there. The limit covers all the attempts of a run, so giving two arms the same limit gives them the same money.
+- `harness`, `version`, `model`, `args` and `max_usd_per_run`. An arm with another harness than `[agent]` does not take its version, model and arguments from there. The limit covers all the attempts of a run, so giving two arms the same limit gives them the same money.
 - `files`, a folder laid over the task's files, or `repo` and `ref` for a commit, tag or branch. `remove` takes files out first, and `paths` picks only some.
 - `gate` and `max_attempts`. The gate prints `{"pass": true, "feedback": "", "cost_usd": 0}`. If it says no, the agent is called again in the same workspace, in a new conversation, with the task and the feedback.
 
@@ -55,10 +55,24 @@ python experiment.py run --max-runs 3    # a pilot
 python experiment.py run --cap 25        # the rest
 ```
 
+- **One version, one model.** Give `version` what `claude --version` says, and `model` its full name. See [below](#one-version-and-one-model).
 - **What the agent loads.** The guidance in the workspace, and not your own settings, skills and MCP servers. The workspace is a temporary folder outside the project.
 - **Permissions.** With `acceptEdits` the agent can edit files, and other commands that need a yes are refused; the report lists runs where that happened. `bypassPermissions` lets it run anything, so use that only in a container or a machine you can throw away.
 - **The hidden tests are out of sight, not locked away.** An agent that searches your disk could find them. The report names runs whose transcript mentions the project's folder. For a stronger guarantee, run the experiment where the agent has a user of its own.
 - **Costs** are the ones Claude Code reports, at list prices. It checks its limit between model responses, so a run can go over `max_usd_per_run` by one response, and the last run can go over the cap by that much. A run that dies without reporting counts as the most it was allowed. On Windows that can include runs that hit the time limit, because Claude Code may not get to report there.
+
+## One version and one model
+
+Two runs compare only if the same version of the harness ran the same model. A new Claude Code can change the prompts, the tools and how cost is counted, and it can change what a short model name means: `--model sonnet` starts `claude-sonnet-5-5` in Claude Code 2.1.353 and `claude-sonnet-5-6` in 2.1.354. So the template holds every run to one of each:
+
+- **The version is fixed at the first run.** `plan.json` keeps the version of each arm's harness, and every later start checks the machine against it. After an update it refuses to add runs, and says how to get the old version back. To choose the version yourself, or to make two experiments use the same one, set `version` in `[agent]` or in an arm: nothing starts on another version.
+- **A model needs its full name.** `sonnet`, `opus` and `haiku` are refused for Claude Code.
+- **Every run is checked again when it ends.** The transcript says which version made the run and which model answered. If either is not the one the arm is held to, for example because Claude Code updated itself in between or fell back to another model, the run ends as `mismatched`: it is kept, with its cost, but not compared, and the experiment stops. A subagent that the harness gives a smaller model is not a mismatch.
+- **What is recorded.** Each run has `agent_version`, `model` (every model that was used, subagents included) and `main_model` (the ones that took the agent's own turns), in `runs.jsonl`, `runs.csv` and as MLflow parameters next to `model_asked`. The report says what every arm was held to.
+
+Claude Code does not update itself during a run, because the template turns that off. It can still update between runs, when you use it yourself; that is what the checks catch. To install a version: `npm install -g @anthropic-ai/claude-code@2.1.358`.
+
+Not fixed: the model behind a full name, if its provider changes it without changing the name, and the small model Claude Code uses for jobs of its own.
 
 ## Other harnesses
 
@@ -84,6 +98,7 @@ To support another harness properly, add a class to `harnesses.py`. It says how 
 | `rejected` | yes | The gate still said no when the attempts, the money or the time ran out |
 | `failed`, `timed_out`, `over_budget` | yes | Scored on what it left behind |
 | `unavailable` | no | No model could be reached: not signed in, a usage limit, an outage. Made again |
+| `mismatched` | no | Another version of the harness, or another model, did the work. The experiment stops. Made again once that is put right |
 | `interrupted` | no | The experiment itself was stopped. Made again |
 
 All of them are recorded, with what they cost.
@@ -105,7 +120,7 @@ Everything is written to `results/<name>/` first, and copied to MLflow from ther
 
 ```
 results/<name>/
-├── plan.json      what is compared: commits, hashes of prompts and hidden tests, limits
+├── plan.json      what is compared: commits, hashes of prompts and hidden tests, limits, harness versions
 ├── runs.jsonl     a line when a run starts and one when it ends; only ever added to
 ├── runs/          for each run: transcripts, the patch it made, scores, gate answers
 ├── runs.csv, report.md, report.json, scores.png
@@ -125,7 +140,7 @@ prints one line of JSON on standard output, and progress on standard error. From
 from experiment import run, report
 
 status = run("experiment.toml", cap_usd=25, max_runs=3)
-status["state"]       # complete, capped, paused, interrupted, unavailable or scoring_failed
+status["state"]       # complete, capped, paused, interrupted, unavailable, mismatched or scoring_failed
 status["spent_usd"]
 status["comparisons"], status["cost_per_pass"], status["warnings"]
 ```

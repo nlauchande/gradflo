@@ -73,7 +73,7 @@ class Record:
                 "attempt_log": [], "cost_usd": None, "cost_counted_usd": line["max_usd"],
                 "seconds": 0.0, "total_tokens": None, "input_tokens": None, "cached_tokens": None,
                 "output_tokens": None, "turns": 0, "tool_calls": 0, "permission_denials": 0,
-                "model": "", "agent_version": self.plan["agent_versions"][line["arm"]], "looked_outside": False,
+                "model": "", "main_model": "", "agent_version": self.plan["agent_versions"][line["arm"]], "looked_outside": False,
             })
 
     def spent(self) -> float:

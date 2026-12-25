@@ -231,6 +231,8 @@ def test_the_agent_gets_a_clean_environment(monkeypatch):
     (("repeats = 1", "repeats = 0"), "`repeats` must be more than 0"),
     (('harness = "fake"', 'harness = "claude-code"'), "needs a `model`"),
     (('harness = "fake"', 'harness = "codex"'), "It can be claude-code, fake, command"),
+    (('harness = "fake"', 'harness = "claude-code"\nmodel = "sonnet"'), "`sonnet` is a short name"),
+    (('harness = "fake"', 'harness = "fake"\nversion = 2.1'), "`version` must be in quotes"),
     (('name = "b"', 'name = "b"\nharness = "command"'), "Arm b needs a `command`"),
     (('name = "b"', 'name = "a"'), "Two arms have the same name"),
     (('name = "b"', 'name = "b/c"'), "letters, digits"),
@@ -556,9 +558,140 @@ def test_a_harness_for_each_arm(store, tmp_path, monkeypatch):
 
 def test_a_harness_that_is_not_installed_is_explained(tmp_path, monkeypatch):
     monkeypatch.setattr(harnesses.shutil, "which", lambda name: None if name == "claude" else name)
-    config = project(tmp_path / "p", agent='harness = "claude-code"\nmodel = "m"')
+    config = project(tmp_path / "p", agent='harness = "claude-code"\nmodel = "claude-x-1"')
     with pytest.raises(experiment.ExperimentError, match="claude is not installed"):
         go(config, dry_run=True)
+
+
+# ------------------------------------------- one version and one model ---
+
+
+@pytest.mark.parametrize("asked, got, same", [
+    ("claude-sonnet-5-6", "claude-sonnet-5-6", True),
+    ("claude-sonnet-5-6", "claude-sonnet-5-6-20261101", True),  # with its date
+    ("claude-sonnet-5-6[1m]", "claude-sonnet-5-6", True),  # an option, not another model
+    ("claude-sonnet-5-6", "us.anthropic.claude-sonnet-5-6-v1:0", True),  # as a cloud names it
+    ("claude-sonnet-5-6", "claude-sonnet-5-5", False),
+    ("claude-sonnet-5", "claude-sonnet-5-6", False),
+    ("claude-sonnet-5-6", "claude-haiku-5-5", False),
+])
+def test_a_model_is_known_by_its_full_name(asked, got, same):
+    assert harnesses.same_model(asked, got) is same
+
+
+def test_the_agents_own_turns_are_told_from_its_helpers():
+    def said(model, parent=None):
+        return {"type": "assistant", "parent_tool_use_id": parent,
+                "message": {"id": model, "model": model, "content": []}}
+
+    events = [{"type": "system", "subtype": "init", "model": "claude-a-1", "claude_code_version": "2.0"},
+              said("claude-a-1"), said("claude-small-1", parent="toolu_1"),
+              {"type": "result", "is_error": False,
+               "modelUsage": {"claude-a-1": {}, "claude-small-1": {}}}]
+    outcome = CLAUDE_CODE.read_outcome(events, 0)
+    assert (outcome.model, outcome.main_model) == ("claude-a-1, claude-small-1", "claude-a-1")
+    held = harnesses.AgentConfig("claude-code", "2.0", "claude-a-1")
+    assert CLAUDE_CODE.mismatch(held, outcome) == ""  # a subagent may use a smaller model
+    assert "claude-a-1 did this run" in CLAUDE_CODE.mismatch(
+        harnesses.AgentConfig("claude-code", "2.0", "claude-b-1"), outcome)
+    assert "made by version 2.0" in CLAUDE_CODE.mismatch(
+        harnesses.AgentConfig("claude-code", "2.1", "claude-a-1"), outcome)
+    # A run that never reached a model still says which one it was going to use.
+    assert CLAUDE_CODE.read_outcome(events[:1], 1).main_model == "claude-a-1"
+
+
+def test_another_version_than_asked_for_starts_nothing(store, tmp_path, monkeypatch):
+    config = project(tmp_path / "p", agent='version = "fake-2"')
+    with pytest.raises(experiment.ExperimentError,
+                       match="Arm a asks for fake fake-2, and this machine has fake-1"):
+        go(config)
+    assert not (config.parent / "results" / "t" / "plan.json").exists()
+
+    monkeypatch.setattr(harnesses.ClaudeCode, "version", lambda self, config: "2.1.358")
+    config = project(tmp_path / "q", agent='harness = "claude-code"\nmodel = "claude-x-1"\n'
+                                           'version = "2.1.354"')
+    with pytest.raises(experiment.ExperimentError,
+                       match="npm install -g @anthropic-ai/claude-code@2.1.354"):
+        go(config, dry_run=True)
+
+
+def test_the_version_at_the_first_run_is_kept_to_the_last(store, tmp_path, monkeypatch):
+    config = project(tmp_path / "p", repeats=2)
+    assert go(config, max_runs=1)["held_to"]["a"] == {"harness": "fake", "version": "fake-1", "model": ""}
+
+    monkeypatch.setattr(harnesses.Fake, "version", lambda self, config: "fake-2")  # an update
+    with pytest.raises(experiment.ExperimentError,
+                       match="so far were made with fake fake-1, and this machine has fake-2"):
+        go(config)
+    assert len(finished(config)) == 1  # nothing was added
+
+    monkeypatch.undo()
+    config.write_text(config.read_text(encoding="utf-8").replace(
+        'harness = "fake"', 'harness = "fake"\nversion = "fake-2"'), encoding="utf-8")
+    with pytest.raises(experiment.ExperimentError, match="its runs so far were made with fake-1"):
+        go(config)
+
+    config.write_text(config.read_text(encoding="utf-8").replace("fake-2", "fake-1"), encoding="utf-8")
+    result = go(config)  # naming the version it already had changes nothing
+    assert result["state"] == "complete" and result["done"] == 4
+    assert "a to fake fake-1" in result["markdown"]
+    assert {r["agent_version"] for r in finished(config)} == {"fake-1"}
+
+
+def test_a_run_by_another_version_is_left_out_and_stops_the_experiment(store, tmp_path, monkeypatch):
+    """The harness is updated between the check at the start and a run."""
+    class Updated(harnesses.Fake):
+        now = "fake-2"
+
+        def read_outcome(self, events, returncode):
+            outcome = super().read_outcome(events, returncode)
+            outcome.agent_version = self.now
+            return outcome
+
+    monkeypatch.setitem(harnesses.HARNESSES, "fake", Updated())
+    config = project(tmp_path / "p")
+
+    result = go(config)
+
+    assert result["state"] == "mismatched" and result["done"] == 0
+    (row,) = finished(config)
+    assert row["state"] == "mismatched" and row["score"] is None
+    assert row["error"] == "this run was made by version fake-2, and the experiment is held to fake-1"
+    assert result["spent_usd"] == row["cost_counted_usd"] > 0  # the money is gone all the same
+
+    Updated.now = "fake-1"  # put right
+    result = go(config)
+    assert result["state"] == "complete" and result["done"] == 2
+    assert [(r["take"], r["state"]) for r in finished(config) if r["started"] != row["started"]
+            and (r["arm"], r["task"]) == (row["arm"], row["task"])] == [(2, "completed")]
+
+
+def test_a_run_by_another_model_is_left_out(store, tmp_path):
+    config = project(tmp_path / "p", arms='[[arms]]\nname = "a"\n', agent='model = "claude-a-1"')
+    script = agent_script(config, """
+def say(model, parent=None):
+    print(json.dumps({"type": "assistant", "parent_tool_use_id": parent,
+                      "message": {"id": model, "model": model, "content": []}}))
+say("claude-a-1")
+say("claude-small-1", "toolu_1")  # a subagent
+if os.environ.get("FELL_BACK"):
+    say("claude-b-1")
+print(json.dumps({"type": "result", "is_error": False, "total_cost_usd": 0.01}))
+""")
+    os.environ["FELL_BACK"] = "1"
+    try:
+        result = go(config)
+    finally:
+        del os.environ["FELL_BACK"]
+    (row,) = finished(config)
+    assert result["state"] == "mismatched" and row["state"] == "mismatched"
+    assert row["error"] == "claude-b-1 did this run, and the arm is held to claude-a-1"
+    assert row["main_model"] == "claude-a-1, claude-b-1"
+
+    result = go(config)
+    assert result["state"] == "complete" and script.exists()
+    assert finished(config)[-1]["main_model"] == "claude-a-1"
+    assert set(in_mlflow()["params.model_asked"]) == {"claude-a-1"}
 
 
 def _with_gate(config):
