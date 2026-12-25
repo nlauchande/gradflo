@@ -25,8 +25,8 @@ from record import Record
 
 EXPERIMENT_PREFIX = "gradflo-agents-"  # one MLflow experiment for each of yours
 MEASURED = ("score", "passed", "own_tests_passed", "attempts", "cost_usd", "total_tokens",
-            "input_tokens", "cached_tokens", "output_tokens", "seconds", "turns", "tool_calls",
-            "permission_denials")
+            "input_tokens", "cached_tokens", "output_tokens", "reasoning_tokens", "seconds",
+            "turns", "tool_calls", "permission_denials")
 SCORER = AssessmentSource(source_type="CODE", source_id="score.py")
 OWN_TESTS = AssessmentSource(source_type="CODE", source_id="own_tests")
 
@@ -103,6 +103,7 @@ class Tracker:
             "score_version": plan["tasks"][row["task"]]["score"],
             "harness": plan["arms"][row["arm"]]["harness"], "agent_version": row["agent_version"],
             "model": row["model"] or plan["arms"][row["arm"]]["model"],
+            "effort": plan["arms"][row["arm"]].get("effort", ""),
             "max_usd": row["max_usd"],
         }
         started = _ms(row["started"])

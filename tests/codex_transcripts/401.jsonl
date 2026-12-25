@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a2ab53-c2c7-7163-84c0-4197708c172d"}
+{"type":"turn.started"}
+{"type":"error","message":"unexpected status 401 Unauthorized: stand-in error 401, url: http://127.0.0.1:8732/v1/responses"}
+{"type":"turn.failed","error":{"message":"unexpected status 401 Unauthorized: stand-in error 401, url: http://127.0.0.1:8732/v1/responses"}}

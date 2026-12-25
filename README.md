@@ -64,7 +64,7 @@ uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project --te
 | [`classification`](gradflo/templates/classification) | Predict a class, with a hyperparameter sweep | Breast cancer diagnosis (bundled) | none |
 | [`vision`](gradflo/templates/vision) | Classify images with a small CNN | FashionMNIST (30 MB download) | PyTorch, installed for you |
 | [`llm`](gradflo/templates/llm) | Prompt a language model, trace and score it | Support tickets (in the project) | `openai`, installed for you |
-| [`agent-experiments`](gradflo/templates/agent-experiments) | Run a coding agent many times and compare setups | Three small coding tasks (in the project) | none; Claude Code for real runs |
+| [`agent-experiments`](gradflo/templates/agent-experiments) | Run a coding agent many times and compare setups | Three small coding tasks (in the project) | none; Claude Code or Codex for real runs |
 
 To make the project yours, change the `load_data` function in `train.py`.
 

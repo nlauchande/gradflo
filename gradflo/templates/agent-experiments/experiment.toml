@@ -28,8 +28,11 @@ max_usd_per_run = 0.10   # for all the attempts of a run together
 # # container or a machine you can throw away.
 # args = ["--permission-mode", "acceptEdits"]
 
+# For Codex (0.180.0 or later), use harness = "codex" with one of its models,
+# and give [agent] or each arm an `effort`, such as "low" or "high".
+
 # The arms: the setups to compare. Each can set its own `harness`, `model`,
-# `args` and `max_usd_per_run`; what it leaves out comes from [agent]. This
+# `effort`, `args` and `max_usd_per_run`; what it leaves out comes from [agent]. This
 # example asks whether a small model with guidance and a gate does as well as a
 # large one, given the same money.
 [[arms]]
