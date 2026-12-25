@@ -1,0 +1,1 @@
+Saved diagnostic plot to /logs/verifier/routing_plot_1.png

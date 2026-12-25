@@ -1,0 +1,130 @@
+{
+    "schema_version": 1,
+    "id": "a97da859-3983-4059-aef3-a93ab31c7f39",
+    "task_name": "terminal-bench/photonic-waveguide-routing",
+    "trial_name": "photonic-waveguide-routing__xhzicwT",
+    "trial_uri": "file:///home/user/vo/jobs/w1-sonnet-vibeops/photonic-waveguide-routing__xhzicwT",
+    "task_id": {
+        "path": "/var/lib/tbpriv/tasks/photonic-waveguide-routing"
+    },
+    "source": "tasks",
+    "task_checksum": "a3e5d18f7ee4d479d2fd25f6b379d70202689e676681f07d208937d8c402df00",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "/var/lib/tbpriv/tasks/photonic-waveguide-routing",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": "tasks"
+        },
+        "trial_name": "photonic-waveguide-routing__xhzicwT",
+        "trials_dir": "jobs/w1-sonnet-vibeops",
+        "install_only": false,
+        "atif_versions": null,
+        "atif_allow_major_conversion": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "harness.external_agent:ExternalAgent",
+            "import_path": null,
+            "model_name": null,
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "handoff_dir": "/home/user/handoff/w1-sonnet-vibeops",
+                "limit_sec": 1500
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "8997844f-a751-4548-a706-57ac8b982702",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "external",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-12-25T04:58:32.732083Z",
+    "finished_at": "2026-12-25T05:25:30.284652Z",
+    "environment_setup": {
+        "started_at": "2026-12-25T04:58:33.517214Z",
+        "finished_at": "2026-12-25T04:59:10.683242Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-25T04:59:10.683277Z",
+        "finished_at": "2026-12-25T04:59:10.683323Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-25T04:59:10.683378Z",
+        "finished_at": "2026-12-25T05:24:24.540891Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-25T05:24:42.524944Z",
+        "finished_at": "2026-12-25T05:25:30.284632Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}
