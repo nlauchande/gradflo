@@ -1,0 +1,43 @@
+{
+  "reward": {
+    "kind": "group",
+    "score": 0.0,
+    "aggregation": "all-pass",
+    "components": [
+      {
+        "name": "checks",
+        "weight": 1.0,
+        "detail": {
+          "score": 0.0,
+          "criteria": [
+            {
+              "name": "test_output_file_exists",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "test_output_file_exists",
+              "reasoning": "File /results/TB3_Conf_Answers.csv not found."
+            },
+            {
+              "name": "test_output_file_structure",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "test_output_file_structure",
+              "reasoning": "[Errno 2] No such file or directory: '/results/TB3_Conf_Answers.csv'"
+            },
+            {
+              "name": "test_values_accuracy",
+              "value": 0.0,
+              "raw": 0,
+              "weight": 1.0,
+              "description": "test_values_accuracy",
+              "reasoning": "[Errno 2] No such file or directory: '/results/TB3_Conf_Answers.csv'"
+            }
+          ],
+          "kind": "programmatic"
+        }
+      }
+    ]
+  }
+}

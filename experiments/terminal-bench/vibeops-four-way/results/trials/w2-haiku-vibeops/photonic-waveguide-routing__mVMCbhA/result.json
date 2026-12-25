@@ -1,0 +1,130 @@
+{
+    "schema_version": 1,
+    "id": "f21f1d08-2f0d-4564-9bbd-b960f3d984d7",
+    "task_name": "terminal-bench/photonic-waveguide-routing",
+    "trial_name": "photonic-waveguide-routing__mVMCbhA",
+    "trial_uri": "file:///home/user/vo/jobs/w2-haiku-vibeops/photonic-waveguide-routing__mVMCbhA",
+    "task_id": {
+        "path": "/var/lib/tbpriv/tasks/photonic-waveguide-routing"
+    },
+    "source": "tasks",
+    "task_checksum": "a3e5d18f7ee4d479d2fd25f6b379d70202689e676681f07d208937d8c402df00",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "/var/lib/tbpriv/tasks/photonic-waveguide-routing",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": "tasks"
+        },
+        "trial_name": "photonic-waveguide-routing__mVMCbhA",
+        "trials_dir": "jobs/w2-haiku-vibeops",
+        "install_only": false,
+        "atif_versions": null,
+        "atif_allow_major_conversion": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "harness.external_agent:ExternalAgent",
+            "import_path": null,
+            "model_name": null,
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "handoff_dir": "/home/user/handoff/w2-haiku-vibeops",
+                "limit_sec": 1500
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "b09e5ead-b05d-430c-a310-1efb63c93925",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "external",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-12-25T05:32:20.578813Z",
+    "finished_at": "2026-12-25T05:47:39.920093Z",
+    "environment_setup": {
+        "started_at": "2026-12-25T05:32:21.374602Z",
+        "finished_at": "2026-12-25T05:32:46.832405Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-25T05:32:46.832460Z",
+        "finished_at": "2026-12-25T05:32:46.832506Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-25T05:32:46.832557Z",
+        "finished_at": "2026-12-25T05:45:16.164851Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-25T05:45:47.764607Z",
+        "finished_at": "2026-12-25T05:47:39.919859Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}

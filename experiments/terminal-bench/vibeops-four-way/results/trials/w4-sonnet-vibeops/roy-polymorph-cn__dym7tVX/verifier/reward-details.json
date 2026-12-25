@@ -1,0 +1,40 @@
+{
+  "reward": {
+    "kind": "group",
+    "score": 1.0,
+    "aggregation": "all-pass",
+    "components": [
+      {
+        "name": "checks",
+        "weight": 1.0,
+        "detail": {
+          "score": 1.0,
+          "criteria": [
+            {
+              "name": "test_output_file_exists",
+              "value": 1.0,
+              "raw": true,
+              "weight": 1.0,
+              "description": "test_output_file_exists"
+            },
+            {
+              "name": "test_output_file_structure",
+              "value": 1.0,
+              "raw": true,
+              "weight": 1.0,
+              "description": "test_output_file_structure"
+            },
+            {
+              "name": "test_values_accuracy",
+              "value": 1.0,
+              "raw": true,
+              "weight": 1.0,
+              "description": "test_values_accuracy"
+            }
+          ],
+          "kind": "programmatic"
+        }
+      }
+    ]
+  }
+}

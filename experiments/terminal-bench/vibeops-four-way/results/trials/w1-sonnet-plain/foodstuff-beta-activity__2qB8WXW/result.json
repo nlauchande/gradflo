@@ -1,0 +1,130 @@
+{
+    "schema_version": 1,
+    "id": "07d05e32-ce9e-47e5-99a5-f6e8509eb498",
+    "task_name": "terminal-bench/foodstuff-beta-activity",
+    "trial_name": "foodstuff-beta-activity__2qB8WXW",
+    "trial_uri": "file:///home/user/vo/jobs/w1-sonnet-plain/foodstuff-beta-activity__2qB8WXW",
+    "task_id": {
+        "path": "/var/lib/tbpriv/tasks/foodstuff-beta-activity"
+    },
+    "source": "tasks",
+    "task_checksum": "3ec934856a94c0eacde1d1f2cb6e8da818f32fa8c78f1775a65d9629997313f0",
+    "config": {
+        "schema_version": 1,
+        "task": {
+            "path": "/var/lib/tbpriv/tasks/foodstuff-beta-activity",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": "tasks"
+        },
+        "trial_name": "foodstuff-beta-activity__2qB8WXW",
+        "trials_dir": "jobs/w1-sonnet-plain",
+        "install_only": false,
+        "atif_versions": null,
+        "atif_allow_major_conversion": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "harness.external_agent:ExternalAgent",
+            "import_path": null,
+            "model_name": null,
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {
+                "handoff_dir": "/home/user/handoff/w1-sonnet-plain",
+                "limit_sec": 1500
+            },
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": true,
+            "stream": false,
+            "record": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "override_error_policy": {},
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "1833217d-9069-4dae-b4fe-896907cabeb5",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "external",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 0.0
+        }
+    },
+    "verifier_environment_mode": "separate",
+    "exception_info": null,
+    "started_at": "2026-12-25T04:58:32.794843Z",
+    "finished_at": "2026-12-25T05:03:25.544864Z",
+    "environment_setup": {
+        "started_at": "2026-12-25T04:58:33.045016Z",
+        "finished_at": "2026-12-25T04:59:10.877934Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-25T04:59:10.877957Z",
+        "finished_at": "2026-12-25T04:59:10.878000Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-25T04:59:10.878053Z",
+        "finished_at": "2026-12-25T05:01:07.438506Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-25T05:01:20.064837Z",
+        "finished_at": "2026-12-25T05:03:25.544841Z"
+    },
+    "step_results": null,
+    "reward_valid": true
+}
