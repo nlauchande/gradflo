@@ -1,16 +1,17 @@
 """The harnesses: the tools that run a model as a coding agent.
 
-Claude Code is the one supported today. Everything the template knows about a
+Claude Code and Codex are supported. Everything the template knows about a
 harness is in its class here: how to start it, and how to read what it prints.
 The rest of the template works with an `Outcome` and a list of steps, whichever
 harness they came from.
 
-To add one, write a class with the four methods of `Harness` and give it a name
+To add one, write a class with the methods of `Harness` and give it a name
 in `HARNESSES`. Then an arm can use it with `harness = "<name>"`.
 """
 
 from __future__ import annotations
 
+import json
 import shutil
 import subprocess
 import sys
@@ -32,6 +33,7 @@ class AgentConfig:
     # An arm can set its own value for all of these but the time limit.
     harness: str = "fake"
     model: str = ""
+    effort: str = ""  # how hard the model thinks, for a harness that can set it
     args: list[str] = field(default_factory=list)
     command: list[str] = field(default_factory=list)  # for the harness "command"
     timeout_seconds: float = 900
@@ -59,6 +61,8 @@ class Harness:
     env: dict[str, str] = {}  # set for the agent, on top of a clean environment
     needs_model = True  # refuse an arm that leaves the model to the harness's default
     simulated = False  # its results are made up, and the report has to say so
+    takes_effort = False  # an arm can set `effort`
+    needs_effort = False  # refuse an arm that leaves the effort to the harness's default
 
     def command(self, config: AgentConfig, *, seed: str, take: int) -> list[str]:
         """The command line for one call. Hold it to `config.max_usd_per_run` if
@@ -69,6 +73,11 @@ class Harness:
     def version(self, config: AgentConfig) -> str:
         """The installed version. Raises FileNotFoundError if there is none."""
         raise NotImplementedError
+
+    def efforts(self, config: AgentConfig) -> list[str] | None:
+        """The values `effort` can have for the model in `config`, or None if
+        the harness cannot say. Asked once, before the first run."""
+        return None
 
     def read_outcome(self, events: list[dict], returncode: int) -> Outcome:
         """How a call ended and what it used. Leave `cost_usd` as None if the
@@ -97,6 +106,12 @@ def _add(counts: list[dict[str, int]]) -> dict[str, int]:
     return {name: sum(c[name] for c in counts) for name in ("input", "cached", "output", "total")}
 
 
+def _ask(program: str, *args: str) -> str:
+    """What an installed program prints for a question such as `--version`."""
+    return subprocess.run([_find(program), *args], capture_output=True, text=True, timeout=60,
+                          stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace").stdout
+
+
 def _model_messages(events: list[dict]) -> list[dict]:
     """Assistant messages that came from a model. An error is shown as a
     message from the model `<synthetic>`."""
@@ -117,6 +132,7 @@ class ClaudeCode(Harness):
 
     env = {"DISABLE_AUTOUPDATER": "1", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
     always_reports = True  # silence means that something went wrong
+    takes_effort = True
 
     def command(self, config, *, seed, take):
         return [
@@ -128,13 +144,15 @@ class ClaudeCode(Harness):
             # servers of whoever is running the experiment.
             "--setting-sources", "project", "--strict-mcp-config",
             "--no-session-persistence",
+            *(["--effort", config.effort] if config.effort else []),
             *config.args,
         ]
 
     def version(self, config):
-        result = subprocess.run([_find("claude"), "--version"], capture_output=True, text=True,
-                                timeout=60, stdin=subprocess.DEVNULL)
-        return result.stdout.strip().split(" ")[0]
+        return _ask("claude", "--version").strip().split(" ")[0]
+
+    def efforts(self, config):
+        return ["low", "medium", "high", "xhigh", "max"]  # as `claude --help` lists them
 
     def read_outcome(self, events, returncode):
         init = next((e for e in events if e.get("subtype") == "init"), {})
@@ -224,10 +242,126 @@ class ClaudeCode(Harness):
         return steps
 
 
+class Codex(Harness):
+    """Codex, with `codex exec --json`.
+
+    It reports tokens and no cost, and has no spending limit of its own. So
+    every run counts as the most it was allowed, and only the time limit stops
+    one. Its events carry no times either: the steps of a trace are in the right
+    order, and each gets an equal share of the time the call took.
+    """
+
+    needs_effort = True  # the default differs from model to model
+    takes_effort = True
+    FIRST_WITH_EFFORT = (0, 180, 0)  # `codex exec --effort` came in this version
+    # In the message of a failed call: the model could not be reached, or would
+    # not serve this account now. Anything else is the agent's own failure.
+    SAID = ("agent_message", "reasoning", "error", "todo_list")  # not calls of a tool
+    NO_MODEL = ("401", "403", "429", "500", "502", "503", "504", "retry limit", "usage limit",
+                "rate limit", "not logged in", "stream disconnected", "error sending request")
+
+    def command(self, config, *, seed, take):
+        return [
+            shutil.which("codex") or "codex", "exec", "--json",
+            "--model", config.model, "--effort", config.effort,
+            # The agent may change its workspace and nothing else.
+            "--sandbox", "workspace-write", "--skip-git-repo-check",
+            # Use the guidance in the workspace, not the settings, rules and
+            # memories of whoever is running the experiment.
+            "--ignore-user-config", "--ignore-rules", "--no-read-memories", "--ephemeral",
+            *config.args,
+        ]
+
+    def version(self, config):
+        version = _ask("codex", "--version").strip().split(" ")[-1]
+        try:
+            number = tuple(int(part) for part in version.split("-")[0].split("."))
+        except ValueError:
+            return version
+        if number < self.FIRST_WITH_EFFORT:
+            raise FileNotFoundError(
+                f"codex {version} cannot set the effort of a scripted run. Update it to "
+                f"{'.'.join(map(str, self.FIRST_WITH_EFFORT))} or later.")
+        return version
+
+    def efforts(self, config):
+        """From the list of models that comes with Codex. It passes any word on
+        to the model as it is, so a mistake would otherwise show up only as
+        failed runs."""
+        try:
+            models = json.loads(_ask("codex", "debug", "models", "--bundled"))["models"]
+            levels = next(m["supported_reasoning_levels"] for m in models if m["slug"] == config.model)
+            return [level["effort"] for level in levels]
+        except (ValueError, KeyError, TypeError, StopIteration, OSError, subprocess.SubprocessError):
+            return None  # a model it does not list, or a Codex that will not say
+
+    @staticmethod
+    def _items(events: list[dict]) -> list[dict]:
+        """What the agent said and did, in order, each as it was when it ended."""
+        ended = {}
+        for event in events:
+            item = event.get("item")
+            if str(event.get("type", "")).startswith("item.") and isinstance(item, dict):
+                ended[item.get("id", len(ended))] = item
+        return list(ended.values())
+
+    def read_outcome(self, events, returncode):
+        usage = [e.get("usage") or {} for e in events if e.get("type") == "turn.completed"]
+        tokens = {}
+        if usage:  # the input count includes what came from the cache
+            given = sum(u.get("input_tokens") or 0 for u in usage)
+            output = sum(u.get("output_tokens") or 0 for u in usage)
+            tokens = {"input": given, "cached": sum(u.get("cached_input_tokens") or 0 for u in usage),
+                      "output": output, "total": given + output,
+                      "reasoning": sum(u.get("reasoning_output_tokens") or 0 for u in usage)}
+        items = self._items(events)
+        outcome = Outcome(
+            COMPLETED, 0.0, tokens=tokens, cost_usd=None,
+            tool_calls=sum(1 for item in items if item.get("type") not in self.SAID),
+        )
+        errors = [str((e.get("error") or {}).get("message") or e.get("message") or "")
+                  for e in events if e.get("type") in ("turn.failed", "error")]
+        if returncode == 0 and usage and not any(e.get("type") == "turn.failed" for e in events):
+            return outcome
+        outcome.error = (errors[-1] if errors else "")[:500]
+        text = outcome.error.lower()
+        if not items and not usage:  # it never got an answer from a model
+            outcome.state = UNAVAILABLE
+            outcome.cost_usd = 0.0
+        elif any(sign in text for sign in self.NO_MODEL):
+            outcome.state = UNAVAILABLE
+        else:
+            outcome.state = FAILED
+        return outcome
+
+    def read_steps(self, events, start_ns, end_ns):
+        items = self._items(events)
+        share = (end_ns - start_ns) // max(len(items), 1)
+        steps = []
+        for number, item in enumerate(items):
+            kind = item.get("type") or "item"
+            said = kind in self.SAID
+            name = kind
+            if kind == "mcp_tool_call":
+                name = f"{item.get('server', 'mcp')}.{item.get('tool', 'tool')}"
+            given = {k: v for k, v in item.items()
+                     if k in ("command", "changes", "arguments", "query", "items")}
+            output = item.get("text") if said else (
+                item.get("aggregated_output") or item.get("result") or item.get("status"))
+            failed = (item.get("status") == "failed" or kind == "error"
+                      or item.get("exit_code") not in (None, 0))
+            steps.append({"kind": "model" if said else "tool", "name": "codex" if said else name,
+                          "parent": None, "id": None if said else str(item.get("id")),
+                          "input": None if said else given, "output": output, "error": failed,
+                          "start": start_ns + number * share, "end": start_ns + (number + 1) * share})
+        return steps
+
+
 class Fake(ClaudeCode):
     """`fake_agent.py`, a stand-in that prints what Claude Code would."""
 
     env = {}
+    takes_effort = False
     needs_model = False
     simulated = True
 
@@ -247,6 +381,7 @@ class Command(ClaudeCode):
 
     needs_model = False
     always_reports = False
+    takes_effort = False
 
     def command(self, config, *, seed, take):
         return [*config.command, *config.args]
@@ -265,6 +400,7 @@ def _find(program: str) -> str:
 
 HARNESSES: dict[str, Harness] = {
     "claude-code": ClaudeCode(),
+    "codex": Codex(),
     "fake": Fake(),
     "command": Command(),
 }

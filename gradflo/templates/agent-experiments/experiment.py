@@ -88,6 +88,7 @@ def definition(experiment: Experiment, sources: Sources, old: dict | None) -> di
         "pass_score": experiment.pass_score, "close_enough": experiment.close_enough,
         "arms": {n: {**describe("arms", n, a.files), "harness": a.agent.harness,
                      "command": a.agent.command, "model": a.agent.model,
+                     "effort": a.agent.effort,
                      "args": a.agent.args, "max_usd_per_run": a.agent.max_usd_per_run,
                      "max_attempts": a.max_attempts, "gate": digest(a.gate) if a.gate else ""}
                  for n, a in experiment.arms.items()},
@@ -129,6 +130,12 @@ def prepare(experiment: Experiment, record: Record, sources: Sources, *, save: b
                     for n, a in experiment.arms.items()}
     except FileNotFoundError as exc:
         raise ExperimentError(str(exc)) from None
+    for name, arm in experiment.arms.items():
+        known = harnesses.HARNESSES[arm.agent.harness].efforts(arm.agent) if arm.agent.effort else None
+        if known is not None and arm.agent.effort not in known:
+            raise ExperimentError(
+                f"Arm {name} has the effort {arm.agent.effort!r}. With {arm.agent.harness} "
+                f"{versions[name]} and the model {arm.agent.model} it can be {', '.join(known)}.")
     start_scores: dict[str, float] = {}
     for name, task in experiment.tasks.items():
         for arm in experiment.arms.values():
@@ -318,7 +325,7 @@ def one_run(experiment: Experiment, record: Record, sources: Sources,
             (folder / "score.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
 
     def total(name: str) -> int | None:
-        known = [a["tokens"][name] for a in attempts if a["tokens"]]
+        known = [a["tokens"][name] for a in attempts if name in a["tokens"]]
         return sum(known) if known else None
 
     costs = [a["cost_usd"] for a in attempts]
@@ -337,6 +344,7 @@ def one_run(experiment: Experiment, record: Record, sources: Sources,
         "seconds": round(sum(a["seconds"] + a["gate_seconds"] for a in attempts), 3),
         "total_tokens": total("total"), "input_tokens": total("input"),
         "cached_tokens": total("cached"), "output_tokens": total("output"),
+        "reasoning_tokens": total("reasoning"),  # part of the output, if the harness says
         "turns": sum(a["turns"] or 0 for a in attempts),
         "tool_calls": sum(a["tool_calls"] for a in attempts),
         "permission_denials": sum(a["permission_denials"] for a in attempts),
@@ -409,6 +417,7 @@ def run(config: str | Path = "experiment.toml", *, cap_usd: float | None = None,
         for name, about in record.plan["definition"]["arms"].items():
             log(f"  arm   {name:<16} {about['version'][:12]:<12}  {about['harness']}, "
                 f"{about['model'] or 'default model'}, "
+                + (f"effort {about['effort']}, " if about.get("effort") else "") +
                 f"up to {about['max_usd_per_run']:g} USD a run"
                 + (f", gate {about['gate']}, up to {about['max_attempts']} attempts"
                    if about["gate"] else ""))

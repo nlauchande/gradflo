@@ -43,6 +43,7 @@ METRICS = (
     ("passed", "Pass rate", "", 2),
     ("cost_usd", "Cost", "USD", 4),
     ("total_tokens", "Tokens", "", 0),
+    ("reasoning_tokens", "Reasoning tokens", "", 0),
     ("seconds", "Time", "s", 1),
 )
 CLEAR, UNCLEAR, TOO_FEW = "clear difference", "no clear difference", "too few runs to tell"

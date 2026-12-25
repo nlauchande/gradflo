@@ -72,7 +72,8 @@ class Record:
                 "own_tests_passed": None, "checks": {}, "score_error": "", "attempts": 0,
                 "attempt_log": [], "cost_usd": None, "cost_counted_usd": line["max_usd"],
                 "seconds": 0.0, "total_tokens": None, "input_tokens": None, "cached_tokens": None,
-                "output_tokens": None, "turns": 0, "tool_calls": 0, "permission_denials": 0,
+                "output_tokens": None, "reasoning_tokens": None, "turns": 0, "tool_calls": 0,
+                "permission_denials": 0,
                 "model": "", "agent_version": self.plan["agent_versions"][line["arm"]], "looked_outside": False,
             })
 

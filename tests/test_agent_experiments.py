@@ -1,15 +1,18 @@
 """The agent-experiments template: can its answers be trusted?
 
 Everything here uses the fake agent or a few lines of Python in its place, and
-a throwaway MLflow store.
+a throwaway MLflow store. The one exception is the last test, which runs the
+real Codex program against a stand-in for its model if Codex is installed.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import pathlib
 import shutil
 import signal
+import socket
 import subprocess
 import sys
 import time
@@ -230,7 +233,9 @@ def test_the_agent_gets_a_clean_environment(monkeypatch):
     (("repeats = 1", "repeats = 1\nrepeat = 2"), "unknown setting: repeat"),
     (("repeats = 1", "repeats = 0"), "`repeats` must be more than 0"),
     (('harness = "fake"', 'harness = "claude-code"'), "needs a `model`"),
-    (('harness = "fake"', 'harness = "codex"'), "It can be claude-code, fake, command"),
+    (('harness = "fake"', 'harness = "cursor"'), "It can be claude-code, codex, fake, command"),
+    (('harness = "fake"', 'harness = "codex"\nmodel = "gpt-5.5"'), "needs an `effort`"),
+    (('name = "b"', 'name = "b"\neffort = "high"'), "the harness fake cannot set one"),
     (('name = "b"', 'name = "b"\nharness = "command"'), "Arm b needs a `command`"),
     (('name = "b"', 'name = "a"'), "Two arms have the same name"),
     (('name = "b"', 'name = "b/c"'), "letters, digits"),
@@ -618,3 +623,146 @@ def test_the_answer_as_json(store, tmp_path):
     result = subprocess.run([sys.executable, str(config.parent / "experiment.py"), "run", str(config),
                              "--json"], capture_output=True, text=True, encoding="utf-8")
     assert result.returncode == 2 and json.loads(result.stdout)["state"] == "error"
+
+
+# ------------------------------------------------------------------- Codex ---
+
+CODEX = harnesses.HARNESSES["codex"]
+# What Codex 0.180.0 printed when run against `codex_standin.py`.
+TRANSCRIPTS = pathlib.Path(__file__).with_name("codex_transcripts")
+CATALOG = json.dumps({"models": [{"slug": "gpt-5.5", "default_reasoning_level": "medium",
+                                  "supported_reasoning_levels": [{"effort": e} for e in
+                                                                 ("low", "medium", "high", "xhigh")]}]})
+
+
+def codex_says(monkeypatch, version="0.180.0", catalog=CATALOG):
+    """Answer for the installed Codex, so that no test needs it."""
+    monkeypatch.setattr(harnesses, "_ask", lambda program, *args: (
+        f"codex-cli {version}\n" if args == ("--version",) else catalog))
+
+
+def test_the_effort_goes_on_the_command_line():
+    codex = CODEX.command(harnesses.AgentConfig("codex", model="gpt-5.5", effort="high"), seed="", take=1)
+    assert codex[1:7] == ["exec", "--json", "--model", "gpt-5.5", "--effort", "high"]
+    claude = harnesses.HARNESSES["claude-code"].command(
+        harnesses.AgentConfig("claude-code", model="m", effort="low"), seed="", take=1)
+    assert claude[claude.index("--effort") + 1] == "low"
+    assert "--effort" not in harnesses.HARNESSES["claude-code"].command(
+        harnesses.AgentConfig("claude-code", model="m"), seed="", take=1)
+
+
+@pytest.mark.parametrize("name, code, state, cost", [
+    ("tools", 0, "completed", None),
+    ("401", 1, "unavailable", 0.0),  # the model would not answer at all
+    ("429", 1, "unavailable", 0.0),
+    ("400", 1, "unavailable", 0.0),
+    (None, 1, "unavailable", 0.0),  # not signed in: it prints no events
+])
+def test_how_a_codex_run_ended(name, code, state, cost, tmp_path):
+    file = TRANSCRIPTS / f"{name}.jsonl" if name else tmp_path / "empty.jsonl"
+    file.touch()
+    outcome = CODEX.read_outcome(agents.read_events(file), code)
+    assert (outcome.state, outcome.cost_usd) == (state, cost)
+    if name == "tools":  # three answers of the stand-in, each 100 in (40 cached) and 20 out (8 reasoning)
+        assert outcome.tokens == {"input": 300, "cached": 120, "output": 60, "total": 360, "reasoning": 24}
+        assert outcome.tool_calls == 2
+    elif name:
+        assert name in outcome.error
+
+
+def test_a_codex_run_that_breaks_after_it_started_is_the_agents_failure():
+    events = agents.read_events(TRANSCRIPTS / "tools.jsonl")[:-1]
+    broken = [*events, {"type": "turn.failed", "error": {"message": "the patch did not apply"}}]
+    assert CODEX.read_outcome(broken, 1).state == "failed"
+    limited = [*events, {"type": "turn.failed", "error": {"message": "exceeded retry limit, last status: 429"}}]
+    assert CODEX.read_outcome(limited, 1).state == "unavailable"
+    assert CODEX.read_outcome(events, 0).state == "failed"  # it stopped without saying it was done
+
+
+def test_the_steps_of_a_codex_run_are_in_order():
+    steps = CODEX.read_steps(agents.read_events(TRANSCRIPTS / "tools.jsonl"), 0, 300)
+    assert [(s["kind"], s["name"], s["error"]) for s in steps] == [
+        ("tool", "command_execution", False), ("tool", "file_change", False), ("model", "codex", False)]
+    assert steps[0]["input"]["command"].endswith("cat made.txt'") and steps[0]["output"] == "hello\n"
+    assert [(s["start"], s["end"]) for s in steps] == [(0, 100), (100, 200), (200, 300)]
+
+
+CODEX_ARMS = ('[[arms]]\nname = "low"\neffort = "low"\n[[arms]]\nname = "high"\neffort = "high"\n')
+
+
+def test_an_effort_for_each_arm_is_checked_before_any_run(tmp_path, monkeypatch):
+    config = project(tmp_path / "p", agent='harness = "codex"\nmodel = "gpt-5.5"', arms=CODEX_ARMS)
+    assert [a.agent.effort for a in experiment.load(config).arms.values()] == ["low", "high"]
+
+    codex_says(monkeypatch)
+    shown = []
+    experiment.run(config, log=shown.append, dry_run=True)
+    assert any("gpt-5.5, effort high" in line for line in shown)
+
+    # Codex itself passes a misspelt effort on to the model, so it is caught here.
+    config.write_text(config.read_text(encoding="utf-8").replace('"high"', '"hihg"'), encoding="utf-8")
+    with pytest.raises(experiment.ExperimentError, match="'hihg'.*can be low, medium, high, xhigh"):
+        go(config, dry_run=True)
+
+    # A model that Codex does not list cannot be checked, and is let through.
+    codex_says(monkeypatch, catalog='{"models": []}')
+    go(config, dry_run=True)
+
+    codex_says(monkeypatch, version="0.179.0")
+    with pytest.raises(experiment.ExperimentError, match="codex 0.179.0 cannot set the effort"):
+        go(config, dry_run=True)
+
+
+def test_the_effort_cannot_change_once_the_experiment_started(store, tmp_path, monkeypatch):
+    monkeypatch.setattr(harnesses.Fake, "takes_effort", True)  # the fake agent takes none
+    config = project(tmp_path / "p")
+    go(config)
+    config.write_text(config.read_text(encoding="utf-8").replace(
+        'name = "b"', 'name = "b"\neffort = "high"'), encoding="utf-8")
+    with pytest.raises(experiment.ExperimentError, match="arms.b.effort changed"):
+        go(config)
+
+
+@pytest.mark.skipif(not shutil.which("codex"), reason="Codex is not installed")
+def test_the_real_codex_sends_each_arms_effort_to_the_model(store, tmp_path, monkeypatch):
+    """The whole way: the real `codex` program, started by an experiment, with a
+    local stand-in where its model would be. No account is needed."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    asked = tmp_path / "requests.jsonl"
+    standin = subprocess.Popen([sys.executable, str(pathlib.Path(__file__).with_name("codex_standin.py")),
+                                str(port), str(asked), "tools"])
+    provider = (f'model_providers.standin={{name="standin",base_url="http://127.0.0.1:{port}/v1",'
+                'wire_api="responses",request_max_retries=0,stream_max_retries=0}')
+    args = json.dumps(["-c", 'model_provider="standin"', "-c", provider])
+    home = tmp_path / "codex-home"
+    home.mkdir()
+    monkeypatch.setenv("CODEX_HOME", str(home))
+    for name in ("NO_PROXY", "no_proxy"):
+        monkeypatch.setenv(name, "127.0.0.1,localhost")
+    config = project(tmp_path / "p", arms=CODEX_ARMS,
+                     agent=f'harness = "codex"\nmodel = "gpt-5.5"\ntimeout_seconds = 120\nargs = {args}')
+    try:
+        for _ in range(50):
+            try:
+                socket.create_connection(("127.0.0.1", port), timeout=1).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        result = go(config)
+    finally:
+        standin.kill()
+        standin.wait()
+
+    ends = {r["arm"]: r for r in finished(config)}
+    assert {arm: r["state"] for arm, r in ends.items()} == {"low": "completed", "high": "completed"}
+    requests = [json.loads(line)["body"] for line in asked.read_text(encoding="utf-8").splitlines()]
+    sent = [r["reasoning"]["effort"] for r in requests if r and "reasoning" in r]
+    assert sorted(sent) == ["high"] * 3 + ["low"] * 3  # three requests in each run
+    for row in ends.values():
+        assert row["reasoning_tokens"] == 24 and row["total_tokens"] == 360 and row["tool_calls"] == 2
+        assert row["cost_usd"] is None and row["cost_counted_usd"] == 0.5  # Codex names no cost
+        assert row["agent_version"].startswith("0.")
+    assert dict(zip(in_mlflow()["params.arm"], in_mlflow()["params.effort"])) == {"low": "low", "high": "high"}
+    assert "run by codex" in result["markdown"]

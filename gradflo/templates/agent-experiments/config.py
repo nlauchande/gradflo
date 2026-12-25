@@ -122,7 +122,8 @@ def load(config: str | Path) -> Experiment:
         # Another harness has other models and arguments, so it does not get those of [agent].
         same = table.get("harness", agent.harness) == agent.harness
         own = {"harness": agent.harness, "max_usd_per_run": agent.max_usd_per_run,
-               **{k: getattr(agent if same else AgentConfig(), k) for k in ("model", "args", "command")}}
+               **{k: getattr(agent if same else AgentConfig(), k)
+                  for k in ("model", "effort", "args", "command")}}
         values = _take(table, {"name": ..., **source, "remove": [], **own, "gate": "",
                                "max_attempts": 3 if table.get("gate") else 1}, where)
         gate = root / values["gate"] if values["gate"] else None
@@ -140,6 +141,13 @@ def load(config: str | Path) -> Experiment:
         if HARNESSES[values["harness"]].needs_model and not values["model"]:
             raise ExperimentError(f"{where} needs a `model`, here or in [agent], so that every run "
                                   "uses the same one.")
+        harness = HARNESSES[values["harness"]]
+        if values["effort"] and not harness.takes_effort:
+            raise ExperimentError(f"{where} has an `effort`, and the harness {values['harness']} "
+                                  "cannot set one.")
+        if harness.needs_effort and not values["effort"]:
+            raise ExperimentError(f"{where} needs an `effort`, here or in [agent]. Without one "
+                                  f"{values['harness']} uses a default that differs from model to model.")
         arms[values["name"]] = Arm(
             values["name"], _source(values, root, where),
             replace(agent, **{k: values[k] for k in own}), gate, int(values["max_attempts"]))

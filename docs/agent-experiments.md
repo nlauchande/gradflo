@@ -20,7 +20,7 @@ The example runs with a fake agent, so you can see all of it without a model.
 
 | Word | Meaning |
 |---|---|
-| **Harness** | The tool that runs a model as a coding agent. Claude Code is the one supported today |
+| **Harness** | The tool that runs a model as a coding agent: Claude Code or Codex |
 | **Arm** | A setup to compare: a harness, a model, files laid into the workspace, and optionally a gate |
 | **Task** | A prompt, the files the agent starts with, and hidden tests |
 | **Run** | One arm on one task, once. It gets a workspace of its own and ends with a score |
@@ -39,7 +39,7 @@ Everything is in `experiment.toml`; the comments in it cover each setting.
 
 **An arm** takes its defaults from `[agent]` and can set its own:
 
-- `harness`, `model`, `args` and `max_usd_per_run`. An arm with another harness than `[agent]` does not take its model and arguments from there. The limit covers all the attempts of a run, so giving two arms the same limit gives them the same money.
+- `harness`, `model`, `effort`, `args` and `max_usd_per_run`. An arm with another harness than `[agent]` does not take its model, effort and arguments from there. `effort` is how hard the model thinks, for example `"low"` or `"high"`: Codex needs one, and Claude Code can have one. The limit covers all the attempts of a run, so giving two arms the same limit gives them the same money.
 - `files`, a folder laid over the task's files, or `repo` and `ref` for a commit, tag or branch. `remove` takes files out first, and `paths` picks only some.
 - `gate` and `max_attempts`. The gate prints `{"pass": true, "feedback": "", "cost_usd": 0}`. If it says no, the agent is called again in the same workspace, in a new conversation, with the task and the feedback.
 
@@ -65,10 +65,37 @@ python experiment.py run --cap 25        # the rest
 | `harness` | What it is |
 |---|---|
 | `claude-code` | Claude Code. The supported way to run a real agent |
+| `codex` | Codex 0.180.0 or later, with `codex exec`. See below |
 | `fake` | A stand-in for the example and the tests. It knows only the three example tasks |
 | `command` | Any `command` of yours that works in the current folder and reads the prompt from standard input |
 
 With `command` you get scores, times and patches, but the template cannot hold it to `max_usd_per_run`, keep your own settings out of it, or tell a missing sign-in from a failure. Cost, tokens and the trace are there only as far as it prints them the way Claude Code does. Its cost is known if it ends with a line such as `{"type": "result", "total_cost_usd": 0.12}`; otherwise the most allowed is counted as spent.
+
+### Codex
+
+```toml
+[agent]
+harness = "codex"
+model = "gpt-5.5"
+timeout_seconds = 900
+max_usd_per_run = 0.50
+
+[[arms]]
+name = "low"
+effort = "low"
+
+[[arms]]
+name = "high"
+effort = "high"
+```
+
+- **Effort is required.** Codex's own default is not the same for every model (`medium` for some, `low` for others), so two arms that differ in model alone would differ in effort too. The template passes yours with `codex exec --effort`, which needs Codex 0.180.0.
+- **A misspelt effort is caught before the first run.** Codex sends any word on to the model as it is. The template checks yours against the list of models that comes with the installed Codex (`codex debug models --bundled`). A model that is not on that list cannot be checked.
+- **Reasoning tokens** are recorded for each run and compared in the report. They are the direct sign that an effort did something, because Codex's output does not repeat the effort it used.
+- **Money.** Codex reports tokens and no cost, and has no spending limit of its own. Every run counts as its whole `max_usd_per_run`, and only `timeout_seconds` stops one. Set the limit to what a run may really cost.
+- **Guidance.** Codex reads `AGENTS.md` in the workspace, not `CLAUDE.md`. Your `config.toml`, rules and memories are kept out, but an `AGENTS.md` in your Codex home folder (`~/.codex`) still reaches the model. Move it away for the experiment, or point `CODEX_HOME` at a folder that only holds your sign-in.
+- **The sandbox** lets the agent write in its workspace only (`--sandbox workspace-write`). Add to `args` to change that.
+- **Traces** show the steps in order. Codex prints no times, so each step gets an equal share of the call's time.
 
 To support another harness properly, add a class to `harnesses.py`. It says how to start the harness and turns what it prints into the state, cost, tokens and steps that everything else works with. Before you compare it with Claude Code, check three things:
 
