@@ -42,6 +42,8 @@ class Template:
 TEMPLATES = {t.name: t for t in (
     Template("regression", "predict a number"),
     Template("classification", "predict a class, with a hyperparameter sweep"),
+    Template("feature-store", "predict late flights from an approved list of features",
+             entry="`load_data` function, and `features/features.toml`, to use your own data."),
     Template("vision", "classify images with a small CNN (installs PyTorch)", extra="vision"),
     Template("llm", "prompt a language model, trace and score it", script="evaluate.py",
              entry="`PROMPTS`, and add your own examples to `tickets.csv`.", extra="llm"),

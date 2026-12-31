@@ -1,6 +1,6 @@
 # gradflo
 
-A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus four starter templates.
+A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus five starter templates.
 
 Website: <https://nlauchande.github.io/gradflo/>
 
@@ -62,6 +62,7 @@ uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project --te
 |---|---|---|---|
 | [`regression`](gradflo/templates/regression) | Predict a number | Diabetes progression (bundled) | none |
 | [`classification`](gradflo/templates/classification) | Predict a class, with a hyperparameter sweep | Breast cancer diagnosis (bundled) | none |
+| [`feature-store`](gradflo/templates/feature-store) | Predict late flights from an approved list of features (experimental) | New York flights, 2013 (in the project) | none |
 | [`vision`](gradflo/templates/vision) | Classify images with a small CNN | FashionMNIST (30 MB download) | PyTorch, installed for you |
 | [`llm`](gradflo/templates/llm) | Prompt a language model, trace and score it | Support tickets (in the project) | `openai`, installed for you |
 
@@ -72,6 +73,19 @@ The scripts also run on their own. In a JupyterLab terminal:
 ```bash
 python train.py --sweep
 ```
+
+### The feature store
+
+This is experimental. It keeps one approved list of features that every model in a project draws from, and gives each row the values that were known at its date:
+
+```python
+from gradflo.features import load
+
+flights = load("flight_delay_v1")                  # the training table
+mine = load("flight_delay_v1", rows=my_flights)    # your own rows and dates
+```
+
+It works in any project: put Parquet or CSV files in `data/`, run `uv run gradflo features draft` and then `uv run gradflo features approve`. DuckDB does the joins, and Feast can do them instead. [`docs/features.md`](docs/features.md) has the details.
 
 ### The vision template
 
@@ -98,6 +112,7 @@ All of these are run inside your project.
 | Find your data | The MLflow database, models and logs are in `.gradflo/` |
 | Start again from nothing | Stop gradflo and delete `.gradflo/` |
 | See what is running, deploy a run or stop everything from a page | `uv run gradflo start --panel` (experimental, see [below](#the-control-panel)) |
+| Keep one approved list of features | `uv run gradflo features draft`, then `approve` and `list` (experimental, see [`docs/features.md`](docs/features.md)) |
 | Serve a trained model | `uv run gradflo deploy <run-id> --mode realtime` (see [`docs/deploy.md`](docs/deploy.md#3-serving-deploy-the-trained-model-with-gradflo-deploy)) |
 | Check that everything works | `uv run gradflo check` runs your script and notebook against a temporary MLflow server |
 | Update gradflo | `uv lock --upgrade-package gradflo` |
@@ -113,6 +128,10 @@ This is experimental. `uv run gradflo start --panel` also prints a **Panel** add
 ![The gradflo control panel](docs/images/panel.png)
 
 It shows whether JupyterLab and MLflow are running, with a button to open each, lists your recent MLflow runs, and has a **Stop gradflo** button that does what Ctrl-C does. **Deploy** on a run serves its model on your machine, the same as `gradflo deploy <run-id> --mode realtime`, on port 5050 or the next free one. Batch predictions and SageMaker stay on the command line.
+
+If the project has [features](docs/features.md), the panel lists them: what each is, where it comes from, who approved it, how much of it is empty, and its newest rows. **Start DuckDB UI** opens DuckDB's own page over the same data, for looking further with SQL.
+
+![Features in the control panel](docs/images/panel-features.png)
 
 The panel listens on `127.0.0.1` only and needs the same token as JupyterLab, which is in the address. Set `PANEL_PORT` in `.env` to change its port (8787).
 

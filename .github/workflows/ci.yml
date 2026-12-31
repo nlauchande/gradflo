@@ -19,7 +19,10 @@ jobs:
       - name: Install the base environment and the LLM extra
         run: uv sync --locked --extra llm
       - name: Test the gradflo command
-        run: uv run pytest -q
+        run: uv run pytest -q -rs
+        env:
+          GRADFLO_TEST_FEAST: 1  # downloads Feast's own environment
+          GRADFLO_TEST_DUCKDB_UI: 1  # downloads DuckDB's UI
       - name: Run the templates end to end
         run: uv run gradflo check
       - name: Create a project and check it from the inside

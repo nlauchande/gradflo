@@ -5,6 +5,8 @@ A single page, served on 127.0.0.1 by the `gradflo start` process itself, that
 - shows what is running and links to JupyterLab and MLflow,
 - lists recent MLflow runs and serves a run's model in real time with one click
   (the same `mlflow models serve` that `gradflo deploy --mode realtime` starts),
+- shows the project's features, with a look at their values, and opens DuckDB's
+  own UI over them when asked,
 - stops everything.
 
 It does not browse files (JupyterLab does) or show runs in depth (MLflow does).
@@ -12,7 +14,8 @@ It does not browse files (JupyterLab does) or show runs in depth (MLflow does).
 The panel can start and stop processes, so every request must carry the same
 token JupyterLab uses, and must be addressed to 127.0.0.1 or localhost. That
 keeps other websites open in the browser, and other users of the machine, out.
-This module uses only the standard library.
+This module uses only the standard library: the features are read by a separate
+process (`python -m gradflo.features`), so a slow query never holds up the page.
 """
 
 from __future__ import annotations
@@ -22,6 +25,7 @@ import json
 import re
 import secrets
 import subprocess
+import sys
 import threading
 import urllib.error
 import urllib.parse
@@ -29,11 +33,12 @@ import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from gradflo import __version__, local
+from gradflo import __version__, features, local
 from gradflo import deploy as d
 
 PAGE = Path(__file__).with_name("panel.html")
 FIRST_DEPLOY_PORT = 5050
+DUCKDB_UI_PORT = 4213
 _MODEL_ID = re.compile(r"^m-[0-9a-f]{32}$")
 _LOOPBACK = ("127.0.0.1", "localhost", "[::1]")
 
@@ -107,6 +112,9 @@ class Panel:
         self.stop_requested = threading.Event()
         self.deployments: dict[str, dict] = {}
         self.lock = threading.Lock()
+        self.features_lock = threading.Lock()
+        self.features_seen: tuple[str | None, dict] = (None, {})
+        self.duckdb: dict | None = None  # DuckDB's UI, once opened
         self.server: ThreadingHTTPServer | None = None
         self.port = 0
 
@@ -123,7 +131,8 @@ class Panel:
             self.server.shutdown()
             self.server.server_close()
         with self.lock:
-            return [dep["proc"] for dep in self.deployments.values()]
+            started = [dep["proc"] for dep in self.deployments.values()]
+            return started + ([self.duckdb["proc"]] if self.duckdb else [])
 
     # ------------------------------------------------------------ status ---
 
@@ -142,9 +151,11 @@ class Panel:
             runs, runs_error = [], f"Could not read runs from MLflow: {exc}"
         with self.lock:
             deployments = [self._describe(dep) for dep in self.deployments.values()]
+            duckdb = self._describe_duckdb()
         return {"version": __version__, "project": str(self.root),
                 "stopping": self.stop_requested.is_set(), "services": services,
-                "runs": runs, "runs_error": runs_error, "deployments": deployments}
+                "runs": runs, "runs_error": runs_error, "deployments": deployments,
+                "features_stamp": features.stamp(self.root), "duckdb": duckdb}
 
     def _describe(self, dep: dict) -> dict:
         proc = dep["proc"]
@@ -162,6 +173,60 @@ class Panel:
         if dep["state"] == "failed":
             out["error"] = local.tail(dep["log"], 12)
         return out
+
+    # ---------------------------------------------------------- features ---
+
+    def read_features(self) -> dict:
+        """The feature list with its numbers and newest rows, read again when it changes."""
+        with self.features_lock:
+            stamp = features.stamp(self.root)
+            if stamp is None:
+                return {"groups": [], "lists": []}
+            if self.features_seen[0] != stamp:
+                self.features_seen = (stamp, self._ask_features())
+            return self.features_seen[1]
+
+    def _ask_features(self) -> dict:
+        try:
+            result = subprocess.run(
+                [sys.executable, "-m", "gradflo.features", str(self.root)], cwd=self.root,
+                env=self.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=120)
+            return json.loads(result.stdout)
+        except subprocess.TimeoutExpired:
+            return {"error": "Reading the features took longer than two minutes."}
+        except ValueError:
+            last = result.stderr.decode(errors="replace").strip().splitlines()[-1:]
+            return {"error": "Could not read the features. " + "".join(last)}
+
+    def open_duckdb(self) -> dict:
+        """Start DuckDB's UI over the features, or hand back the one that is running."""
+        with self.lock:
+            if self.duckdb is None or self.duckdb["proc"].poll() is not None:
+                port = local.free_port(DUCKDB_UI_PORT)
+                log = self.state / "logs" / "duckdb-ui.log"
+                log.parent.mkdir(parents=True, exist_ok=True)
+                log.write_bytes(b"")
+                # A MotherDuck login is not passed on: the UI hands it to its page.
+                env = {k: v for k, v in self.env.items() if k.lower() != "motherduck_token"}
+                proc = local.spawn([sys.executable, "-m", "gradflo.duckdb_ui", str(self.root),
+                                    str(port)], log, env, self.root)
+                self.duckdb = {"proc": proc, "log": log, "url": f"http://localhost:{port}/"}
+            return self._describe_duckdb()
+
+    def _describe_duckdb(self) -> dict | None:
+        if self.duckdb is None:
+            return None
+        log = local.tail(self.duckdb["log"], 12)
+        if self.duckdb["proc"].poll() is not None:
+            return {"state": "failed", "error": log or "DuckDB's UI exited."}
+        state = "running" if "ready" in log.splitlines() else "starting"
+        return {"state": state, "url": self.duckdb["url"]}
+
+    def close_duckdb(self) -> None:
+        with self.lock:
+            opened, self.duckdb = self.duckdb, None
+        if opened:
+            local.stop_processes(opened["proc"])
 
     # ----------------------------------------------------------- actions ---
 
@@ -251,6 +316,11 @@ def _handler(panel: Panel) -> type[BaseHTTPRequestHandler]:
                     self._json({"error": "Not allowed."}, 403)
                     return
                 self._json(panel.status())
+            elif url.path == "/api/features":
+                if not self._allowed(self.headers.get("X-Gradflo-Token")):
+                    self._json({"error": "Not allowed."}, 403)
+                    return
+                self._json(panel.read_features())
             else:
                 self._send(404, b"Not found.\n", "text/plain")
 
@@ -272,6 +342,11 @@ def _handler(panel: Panel) -> type[BaseHTTPRequestHandler]:
                                           str(body.get("run_name", "")))
                 elif path == "/api/deployments/stop":
                     panel.stop_deployment(str(body.get("id", "")))
+                    result = {"ok": True}
+                elif path == "/api/duckdb/open":
+                    result = panel.open_duckdb()
+                elif path == "/api/duckdb/close":
+                    panel.close_duckdb()
                     result = {"ok": True}
                 elif path == "/api/stop":
                     panel.request_stop()
