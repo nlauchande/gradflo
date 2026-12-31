@@ -34,7 +34,7 @@ WINDOWS = os.name == "nt"
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 # Scripts a template can have, and the module each optional template needs.
-SCRIPTS = ("train.py", "evaluate.py")
+SCRIPTS = ("train.py", "evaluate.py", "nursery.py")
 OPTIONAL = {"vision": "torch", "llm": "openai"}
 # Folders `gradflo check` never looks into.
 SKIP_DIRS = {"node_modules", "site-packages", "__pycache__", "build", "dist"}

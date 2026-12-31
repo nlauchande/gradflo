@@ -1,6 +1,6 @@
 # gradflo
 
-A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus five starter templates.
+A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus six starter templates.
 
 Website: <https://nlauchande.github.io/gradflo/>
 
@@ -65,6 +65,7 @@ uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project --te
 | [`feature-store`](gradflo/templates/feature-store) | Predict late flights from an approved list of features (experimental) | New York flights, 2013 (in the project) | none |
 | [`vision`](gradflo/templates/vision) | Classify images with a small CNN | FashionMNIST (30 MB download) | PyTorch, installed for you |
 | [`llm`](gradflo/templates/llm) | Prompt a language model, trace and score it | Support tickets (in the project) | `openai`, installed for you |
+| [`nursery`](gradflo/templates/nursery) | Grow an agent's prompt with evals | Made-up returns requests (in the project) | none. Real runs call models through Claude Code |
 
 To make the project yours, change the `load_data` function in `train.py`.
 
@@ -100,6 +101,28 @@ ollama pull llama3.2
 ```
 
 To use a hosted API instead, copy `.env.example` to `.env` in your project and set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`.
+
+### The nursery template
+
+It improves an agent's prompt in stages and keeps the family tree of every version: its parent, its score and why it was kept or dropped.
+
+| Stage | What happens |
+|---|---|
+| Seed | A weak first prompt is scored on the training cases |
+| Sprout | A stronger model reads what the best prompt gets wrong and writes variants |
+| Prune | A variant is kept only if it clearly beats its parent |
+| Harden | The survivor meets cases it has never seen. What it fails becomes training cases |
+| Graduate | Your sign-off. Nothing does it for you |
+
+```bash
+python nursery.py evals
+```
+
+```bash
+python nursery.py grow
+```
+
+Prompts are files and every stage is a git commit, and every scoring pass is an MLflow run. `python nursery.py` with nothing after it is a practice run that needs no model. [`docs/agent-nursery.md`](docs/agent-nursery.md) shows a real run.
 
 ## Everyday use
 
