@@ -6,14 +6,14 @@ Trains the regression and classification templates and a made-up delivery model
 for real, serves each one with `gradflo deploy --mode realtime` and with
 gradflo.tools_server, and sends both the same calls. The rows are held-out rows
 of each dataset; the mistakes in them were planted by hand, before the first
-run. Needs a Python with the `mcp` package somewhere on PATH, for its client.
+run.
 """
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 import json
-import os
 import re
 import shutil
 import subprocess
@@ -25,6 +25,7 @@ from collections import Counter
 from pathlib import Path
 
 import numpy as np
+from mcp import Client, StdioServerParameters
 
 from gradflo import deploy, local, scaffold
 from gradflo import tools_server as ts
@@ -33,24 +34,17 @@ HERE = Path(__file__).resolve().parent
 KM_KG = {"distance": "km", "weight": "kg"}
 
 
-def python_with_mcp() -> str | None:
-    """A Python that can run the real MCP client, or None."""
-    for folder in os.environ.get("PATH", "").split(os.pathsep):
-        python = shutil.which("python3", path=folder)
-        if python and subprocess.run([python, "-c", "import mcp"], capture_output=True).returncode == 0:
-            return python
-    return None
-
-
-def call_tools(python: str, run_id: str, root: Path, calls: list[tuple[str, dict]]) -> dict:
-    """Serve one model over stdio and make `calls` with the real client."""
+def call_tools(run_id: str, root: Path, calls: list[tuple[str, dict]], mode: str = "auto") -> dict:
+    """Serve one model over stdio and make `calls` with the official client."""
     config = next(iter(ts.client_config(run_id, root)["mcpServers"].values()))
-    job = {**config, "calls": [{"name": n, "arguments": a} for n, a in calls]}
-    done = subprocess.run([python, str(HERE / "mcp_client.py")], input=json.dumps(job),
-                          capture_output=True, text=True, encoding="utf-8", errors="replace")
-    if done.returncode:
-        raise RuntimeError(done.stderr[-3000:])
-    return json.loads(done.stdout)
+
+    async def talk() -> dict:
+        async with Client(StdioServerParameters(**config), mode=mode) as client:
+            tools = [t.name for t in (await client.list_tools()).tools]
+            answers = [await client.call_tool(name, arguments) for name, arguments in calls]
+            return {"tools": tools, "protocol": client.protocol_version, "results": [
+                {"is_error": a.is_error, "content": a.structured_content} for a in answers]}
+    return asyncio.run(talk())
 
 
 # ------------------------------------------------------------ the 44 calls ---
@@ -192,7 +186,7 @@ def make_project(name: str, root: Path) -> str:
         local.stop(server)
 
 
-def compare(name: str, root: Path, python: str) -> dict:
+def compare(name: str, root: Path) -> dict:
     run_id = make_project(name, root)
     load_data = import_script(root / "train.py").load_data
     _, X_test, _, y_test = load_data()
@@ -203,7 +197,7 @@ def compare(name: str, root: Path, python: str) -> dict:
         return {"inputs": row} | ({"units": units} if units else {})
 
     units = KM_KG if name == "deliveries" else None
-    answers = call_tools(python, run_id, root, [
+    answers = call_tools(run_id, root, [
         *(("predict", arguments(i, u)) for _, _, i, u, _ in calls),
         *(("predict", arguments(row, units)) for row in rows)])["results"]
     tool, held_out = answers[:len(calls)], answers[len(calls):]
@@ -261,11 +255,8 @@ def report(results: dict[str, dict]) -> str:
 
 
 def run_all(names=("regression", "classification", "deliveries")) -> dict[str, dict]:
-    python = python_with_mcp()
-    if python is None:
-        sys.exit("No Python on PATH has the `mcp` package, and the comparison uses its client.")
     with tempfile.TemporaryDirectory(prefix="gradflo-tools-", ignore_cleanup_errors=True) as tmp:
-        return {name: compare(name, Path(tmp) / name, python) for name in names}
+        return {name: compare(name, Path(tmp) / name) for name in names}
 
 
 if __name__ == "__main__":

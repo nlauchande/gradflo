@@ -94,11 +94,11 @@ The entry points at one run. After training again, change the run ID, or use a r
 
 ### 6. Prove it works
 
-You do not need a new session for this. `scripts/call_tool.py` in this skill's folder starts the server from the configuration file and makes one call. Run it from the project. Every call is logged, so mark each `predict` with a `reference`:
+You do not need a new session for this. `scripts/call_tool.py` in this skill's folder starts the server from the configuration file and makes one call. Run it from the project with `uv run`, because it uses the `mcp` package that comes with gradflo. Every call is logged, so mark each `predict` with a `reference`:
 
 ```bash
-python3 <this-skill>/scripts/call_tool.py .mcp.json <server> describe_model
-python3 <this-skill>/scripts/call_tool.py .mcp.json <server> predict '{"inputs": {"distance": 14.5, "vehicle": "van"}, "units": {"distance": "km"}, "reference": "setup-test"}'
+uv run python <this-skill>/scripts/call_tool.py .mcp.json <server> describe_model
+uv run python <this-skill>/scripts/call_tool.py .mcp.json <server> predict '{"inputs": {"distance": 14.5, "vehicle": "van"}, "units": {"distance": "km"}, "reference": "setup-test"}'
 ```
 
 `units` is required for every input that has a unit in `model_tool.toml`, and must be left out for the others.
