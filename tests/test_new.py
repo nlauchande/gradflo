@@ -43,7 +43,8 @@ def test_new_writes_a_complete_project(name, tmp_path, monkeypatch):
             ".env.example", ".python-version", "Dockerfile", "compose.yaml",
             ".dockerignore"} <= files
     assert not (folder / ".git").exists()
-    for path in (p for p in folder.rglob("*") if p.is_file()):
+    # Every text file, also in the folders inside. The feature store's tables are not text.
+    for path in (p for p in folder.rglob("*") if p.is_file() and p.suffix != ".parquet"):
         assert "{{" not in path.read_text(encoding="utf-8"), path.name
 
     project = tomllib.loads((folder / "pyproject.toml").read_text(encoding="utf-8"))
