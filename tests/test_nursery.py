@@ -175,6 +175,7 @@ def garden(nursery, desk, tmp_path, monkeypatch):
     for key, value in {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
                        "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}.items():
         monkeypatch.setenv(key, value)
+    before = mlflow.get_tracking_uri()
     mlflow.set_tracking_uri(f"sqlite:///{(tmp_path / 'mlflow.db').as_posix()}")
     mlflow.set_experiment("nursery-test")
     root = tmp_path / "project"
@@ -197,7 +198,7 @@ def garden(nursery, desk, tmp_path, monkeypatch):
     monkeypatch.setattr(nursery, "STRONGER", "strong")
     monkeypatch.setattr(nursery, "GARDENER", "gardener")
     yield nursery.Garden(root)
-    mlflow.set_tracking_uri(None)
+    mlflow.set_tracking_uri(before)  # other tests share this process
 
 
 def gardener(*skills):
