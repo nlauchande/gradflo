@@ -26,10 +26,12 @@ import argparse
 import contextlib
 import importlib.util
 import inspect
+import io
 import json
 import math
 import os
 import re
+import signal
 import sys
 import tempfile
 import tomllib
@@ -38,7 +40,7 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 from urllib.parse import unquote, urlparse
 from urllib.request import url2pathname
 
@@ -47,14 +49,18 @@ os.environ.setdefault("MLFLOW_DISABLE_TELEMETRY", "true")
 os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
 os.environ.setdefault("MLFLOW_HTTP_REQUEST_MAX_RETRIES", "2")
 
+import anyio  # noqa: E402
 import mlflow  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from mcp import MCPError, types  # noqa: E402
+from mcp.server.context import ServerRequestContext  # noqa: E402
+from mcp.server.lowlevel import Server  # noqa: E402
+from mcp.server.stdio import stdio_server  # noqa: E402
 from mlflow.exceptions import MlflowException  # noqa: E402
 
 from gradflo import __version__, local  # noqa: E402
 
-PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 LEVEL = 0.9  # the share of cases an uncertainty range is meant to cover
 MAX_CATEGORIES = 100
 # An input is called out of step with the others when it is this many times
@@ -833,7 +839,7 @@ class Tools:
     """The tool list, the calls and the log."""
 
     def __init__(self, model: ModelTool, log: Path):
-        self.model, self.log, self.client = model, log, None
+        self.model, self.log = model, log
 
     def list(self) -> list[dict]:
         m = self.model
@@ -872,8 +878,8 @@ class Tools:
             ("check_input", f"Check inputs for {m.target}",
              "Runs the same checks as predict on one set of inputs, without predicting.", schema))]
 
-    def call(self, name: str, arguments: Any) -> tuple[dict, bool]:
-        """Run one tool. Returns (result, is_error)."""
+    def call(self, name: str, arguments: Any, client: str | None = None) -> tuple[dict, bool]:
+        """Run one tool for the named client. Returns (result, is_error)."""
         arguments = {} if arguments is None else arguments
         allowed = {"describe_model": set(), "predict": {"inputs", "units", "reference"}}.get(
             name, {"inputs", "units"})
@@ -903,7 +909,7 @@ class Tools:
         call_id = str(uuid.uuid4())
         result = {"prediction_id" if name == "predict" else "call_id": call_id, **result}
         try:
-            self.write(call_id, name, arguments, reference, result)
+            self.write(call_id, name, client, arguments, reference, result)
         except OSError as exc:
             print(f"gradflo: cannot write {self.log}: {exc}", file=sys.stderr)
             return {"status": "failed", "problems": [
@@ -911,10 +917,11 @@ class Tools:
                 "to fix the log file."], "model": self.model.trace()}, True
         return result, result.get("status") in ("refused", "failed")
 
-    def write(self, call_id: str, name: str, arguments: Any, reference: Any, result: dict) -> None:
+    def write(self, call_id: str, name: str, client: str | None, arguments: Any, reference: Any,
+              result: dict) -> None:
         entry = {
             "time": datetime.now(timezone.utc).isoformat(timespec="milliseconds"), "id": call_id,
-            "tool": name, "client": self.client, "reference": reference,
+            "tool": name, "client": client, "reference": reference,
             "status": result.get("status", "answered"), **self.model.trace(),
             "inputs": arguments.get("inputs") if isinstance(arguments, dict) else arguments,
             "units": arguments.get("units") if isinstance(arguments, dict) else None,
@@ -930,70 +937,43 @@ class Tools:
 # --------------------------------------------------------------- protocol ---
 
 
-def respond(tools: Tools, message: Any) -> dict | None:
-    """Answer one JSON-RPC message, or None when it needs no answer."""
-    if not isinstance(message, dict) or not isinstance(message.get("method"), str):
-        if isinstance(message, dict) and ("result" in message or "error" in message):
-            return None  # an answer to something; this server never asks
-        return failure(None, -32600, "Not a JSON-RPC request.")
-    if "id" not in message:
-        return None  # a notification
-    request, method = message["id"], message["method"]
-    if not isinstance(request, (str, int, float, type(None))) or request != request or \
-            request in (math.inf, -math.inf):
-        return failure(None, -32600, "The id must be text or a number.")
-    params = message.get("params") or {}
-    if not isinstance(params, dict):
-        return failure(request, -32602, "params must be an object.")
-    if method == "initialize":
-        asked = params.get("protocolVersion")
-        info = params.get("clientInfo")
-        tools.client = str(info.get("name"))[:100] if isinstance(info, dict) else None
-        result: dict = {
-            "protocolVersion": asked if asked in PROTOCOLS else PROTOCOLS[0],
-            "capabilities": {"tools": {"listChanged": False}},
-            "serverInfo": {"name": "gradflo-" + re.sub(r"[^a-z0-9]+", "-",
-                                                       tools.model.found.name.lower()).strip("-"),
-                           "version": __version__},
-            "instructions": "Call describe_model before the first predict. If a call is refused, "
-                            "go back to the source of the values; do not adjust them to pass."}
-    elif method == "ping":
-        result = {}
-    elif method == "tools/list":
-        result = {"tools": tools.list()}
-    elif method == "tools/call":
-        name = params.get("name")
-        if not isinstance(name, str) or name not in {t["name"] for t in tools.list()}:
-            return failure(request, -32602, f"There is no tool {str(name)[:60]!r}.")
-        content, is_error = tools.call(name, params.get("arguments"))
-        result = {"content": [{"type": "text", "text": json.dumps(content)}],
-                  "structuredContent": content, "isError": is_error}
-    else:
-        return failure(request, -32601, f"{method[:60]} is not supported.")
-    return {"jsonrpc": "2.0", "id": request, "result": result}
+def build_server(tools: Tools) -> Server:
+    """Put the tools behind the official `mcp` package, which speaks the protocol.
+
+    This is its lower-level server. The higher-level one checks a call against the function's
+    signature first, so some refusals would never reach Gradflo's own checks and log.
+    """
+    one_at_a_time = anyio.CapacityLimiter(1)
+
+    async def list_tools(ctx: ServerRequestContext, params: Any) -> types.ListToolsResult:
+        return types.ListToolsResult(tools=[types.Tool.model_validate(t) for t in tools.list()])
+
+    async def call_tool(ctx: ServerRequestContext,
+                        params: types.CallToolRequestParams) -> types.CallToolResult:
+        if params.name not in {t["name"] for t in tools.list()}:
+            raise MCPError(types.INVALID_PARAMS, f"There is no tool {params.name[:60]!r}.")
+        who = ctx.session.client_params
+        # In a thread, so that a slow model does not keep the server from answering a ping.
+        content, is_error = await anyio.to_thread.run_sync(
+            tools.call, params.name, params.arguments,
+            who.client_info.name[:100] if who else None, limiter=one_at_a_time)
+        return types.CallToolResult(
+            content=[types.TextContent(type="text", text=json.dumps(content))],
+            structured_content=content, is_error=is_error)
+
+    name = re.sub(r"[^a-z0-9]+", "-", tools.model.found.name.lower()).strip("-")
+    return Server(
+        f"gradflo-{name}", version=__version__, on_list_tools=list_tools, on_call_tool=call_tool,
+        instructions="Call describe_model before the first predict. If a call is refused, "
+                     "go back to the source of the values; do not adjust them to pass.")
 
 
-def failure(request: Any, code: int, text: str) -> dict:
-    return {"jsonrpc": "2.0", "id": request, "error": {"code": code, "message": text}}
-
-
-def serve(tools: Tools, lines: Any, out: Any) -> None:
-    for line in lines:
-        if not line.strip():
-            continue
-        try:
-            message = json.loads(line)
-        except (ValueError, RecursionError):
-            answer = failure(None, -32700, "Not JSON.")
-        else:
-            try:
-                answer = respond(tools, message)
-            except Exception:  # one bad message must not end the session
-                traceback.print_exc()
-                answer = failure(None, -32603, "The server could not handle this message.")
-        if answer is not None:
-            out.write(json.dumps(answer).encode() + b"\n")
-            out.flush()
+async def serve(tools: Tools, out: BinaryIO) -> None:
+    """Answer the client on stdin until it closes it. `out` is the real stdout."""
+    server = build_server(tools)
+    text = anyio.wrap_file(io.TextIOWrapper(out, encoding="utf-8", newline="\n"))
+    async with stdio_server(stdout=text) as (read, write):
+        await server.run(read, write, server.create_initialization_options())
 
 
 @contextlib.contextmanager
@@ -1052,8 +1032,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if problem := tools.model.reference.problem:
             print(f"gradflo: serving with type checks only, because {problem}.", file=sys.stderr)
-        with contextlib.suppress(KeyboardInterrupt, BrokenPipeError):
-            serve(tools, sys.stdin.buffer, out)
+        # Ctrl-C ends the process at once. Python's own way would wait for the next line on stdin.
+        signal.signal(signal.SIGINT, signal.SIG_DFL)
+        with contextlib.suppress(BrokenPipeError):
+            anyio.run(serve, tools, out)
     return 0
 
 

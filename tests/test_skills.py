@@ -143,14 +143,24 @@ def test_experiment_starts_no_run_when_the_time_is_used_up(experiment):
 # -------------------------------------------------------- the one-call client ---
 
 SERVER = '''
-import json, sys
-for line in sys.stdin:
-    message = json.loads(line)
-    if message.get("id") == 2:
-        got = {"method": message["method"], **message.get("params", {})}
-        print(json.dumps({"jsonrpc": "2.0", "id": 2, "result": {"structuredContent": got}}))
-    elif "id" in message:
-        print(json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": {}}))
+import anyio
+from mcp import types
+from mcp.server.lowlevel import Server
+from mcp.server.stdio import stdio_server
+
+async def list_tools(ctx, params):
+    return types.ListToolsResult(tools=[types.Tool(name="predict", input_schema={"type": "object"})])
+
+async def call_tool(ctx, params):
+    got = {"name": params.name, "arguments": params.arguments}
+    return types.CallToolResult(content=[], structured_content=got)
+
+async def main():
+    server = Server("echo", on_list_tools=list_tools, on_call_tool=call_tool)
+    async with stdio_server() as (read, write):
+        await server.run(read, write, server.create_initialization_options())
+
+anyio.run(main)
 '''
 
 
@@ -166,6 +176,8 @@ def test_call_tool_uses_the_named_entry(tmp_path):
                               capture_output=True, encoding="utf-8")
 
     assert json.loads(call("mine", "predict", '{"inputs": {"a": 1}}').stdout) == {
-        "method": "tools/call", "name": "predict", "arguments": {"inputs": {"a": 1}}}
+        "name": "predict", "arguments": {"inputs": {"a": 1}}}
     missing = call("nobody", "list")
     assert missing.returncode == 1 and "It has: other, mine" in missing.stderr
+    broken = call("other", "list")
+    assert broken.returncode == 1 and broken.stderr.startswith("No answer from other")

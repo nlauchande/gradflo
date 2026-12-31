@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
-import io
 import json
 import os
 import shutil
 import sqlite3
 import subprocess
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -17,11 +18,10 @@ import mlflow
 import numpy as np
 import pandas as pd
 import pytest
+from mcp import Client, MCPError, StdioServerParameters, stdio_client, types
 
 from gradflo import local, scaffold
 from gradflo import tools_server as ts
-
-from tools_server_comparison import call_tools, python_with_mcp
 
 HERE = Path(__file__).resolve().parent
 GOOD = {"distance": 6.0, "weight": 3.0, "stops": 2, "vehicle": "van", "rush_hour": False}
@@ -522,103 +522,172 @@ def test_a_mistake_in_the_settings_is_reported(text, message, project, tmp_path)
 # ------------------------------------------------------------- the protocol ---
 
 
-def test_it_speaks_the_protocol_over_stdio(project, tmp_path):
+# The model and a program it starts print on every call; no print may end up in the protocol.
+NOISY = """
+import os, sys
+from gradflo import tools_server as ts
+quiet = ts.ModelTool.predict
+def predict(self, *given):
+    print("hello from the model")
+    os.system("echo hello from a child process")
+    return quiet(self, *given)
+ts.ModelTool.predict = predict
+sys.exit(ts.main(sys.argv[1:]))
+"""
+
+
+@pytest.mark.parametrize("mode, protocol", [
+    ("auto", "2026-07-28"), ("2026-07-28", "2026-07-28"), ("legacy", "2025-11-25")])
+def test_the_official_client_can_use_it_with_new_and_old_versions(mode, protocol, project, deliveries,
+                                                                  tmp_path):
     root, runs = project
-    noisy = tmp_path / "train.py"  # prints must not end up in the protocol
-    noisy.write_text((root / "train.py").read_text(encoding="utf-8") + "\nprint('hello from train.py')\n"
-                     "import os; os.system('echo hello from a child process')\n")
+    script = tmp_path / "train.py"
+    script.write_text((root / "train.py").read_text(encoding="utf-8")
+                      + "\nprint('hello from train.py')\n", encoding="utf-8")
+    log, errors = tmp_path / "calls.jsonl", tmp_path / "errors.txt"
+    config = ts.client_config(runs["deliveries"], root)["mcpServers"]["made-up-deliveries"]
+    assert config["args"][:3] == ["-P", "-m", "gradflo.tools_server"]
+    command = StdioServerParameters(command=config["command"], cwd=tmp_path, args=[
+        "-P", "-c", NOISY, *config["args"][3:], "--script", str(script), "--log", str(log)])
+
+    async def talk():
+        with errors.open("w") as stderr:
+            async with Client(stdio_client(command, errlog=stderr), mode=mode,
+                              client_info=types.Implementation(name="test", version="1")) as client:
+                assert client.protocol_version == protocol
+                if mode != protocol:  # a client told which version to use does not ask for these
+                    assert client.server_info.name.startswith("gradflo-")
+                    assert "do not adjust them" in client.instructions
+                tools = (await client.list_tools()).tools
+                results = [await client.call_tool(*call) for call in (
+                    ("describe_model", {}), ("predict", {"inputs": GOOD, "units": UNITS}),
+                    ("explain_prediction", {"inputs": GOOD, "units": UNITS}),
+                    ("check_input", {"inputs": GOOD, "units": UNITS}),
+                    ("predict", {"inputs": {**GOOD, "vehicle": "drone"}, "units": UNITS}),
+                    ("predict", {"inputs": GOOD, "unit": "km"}))]  # "unit" is not an argument
+                with pytest.raises(MCPError, match="There is no tool 'train'"):
+                    await client.call_tool("train", {})
+                return tools, results
+
+    tools, results = asyncio.run(talk())
+    # The agent sees exactly what --show prints.
+    assert [t.model_dump(by_alias=True, exclude_none=True) for t in tools] == ts.Tools(
+        deliveries, log).list()
+    assert [r.is_error for r in results] == [False] * 4 + [True] * 2
+    assert all(json.loads(r.content[0].text) == r.structured_content for r in results)
+    described, good = (r.structured_content for r in results[:2])
+    assert described["uncertainty"]["measured_coverage"] == pytest.approx(0.9, abs=0.03)
+    assert good["prediction"] == deliveries.predict(GOOD, UNITS)["prediction"]
+    printed = errors.read_text(encoding="utf-8", errors="replace")
+    for source in ("train.py", "the model", "a child process"):
+        assert f"hello from {source}" in printed
+    logged = [json.loads(line) for line in log.read_text(encoding="utf-8").splitlines()]
+    assert [(e["client"], e["status"]) for e in logged] == [
+        ("test", status) for status in ("answered", "answered", "answered", "fine", "refused", "refused")]
+
+
+def test_messages_no_client_should_send_do_not_end_the_session(project, tmp_path):
+    root, runs = project
     log = tmp_path / "calls.jsonl"
+    config = ts.client_config(runs["deliveries"], root)["mcpServers"]["made-up-deliveries"]
+    call = {"method": "tools/call"}
     messages = [
         {"id": 1, "method": "initialize", "params": {
-            "protocolVersion": "2025-06-18", "clientInfo": {"name": "test"}}},
+            "protocolVersion": "2025-06-18", "capabilities": {},
+            "clientInfo": {"name": "raw", "version": "1"}}},
         {"method": "notifications/initialized"},
-        {"id": 2, "method": "tools/list"},
-        {"id": "three", "method": "tools/call", "params": {
-            "name": "predict", "arguments": {"inputs": GOOD, "units": UNITS}}},
-        {"id": 4, "method": "tools/call", "params": {
-            "name": "predict", "arguments": {"inputs": GOOD, "unit": "km"}}},
-        {"id": 5, "method": "tools/call", "params": {"name": "train", "arguments": {}}},
+        {**call, "id": 2, "params": {"name": ["predict"]}},
+        {**call, "id": 3, "params": {"name": "predict", "arguments": "nonsense"}},
+        {**call, "id": 4, "params": {"name": "predict", "arguments": {
+            "inputs": {**GOOD, "distance": float("nan")}, "units": UNITS}}},
+        {**call, "id": 5, "params": {"name": "describe_model"}},
         {"id": 6, "method": "resources/list"},
-        {"id": 7, "method": "ping"},
-    ]
+        {"id": 7, "method": "ping"}]
     lines = [json.dumps({"jsonrpc": "2.0", **m}) for m in messages]
-    lines[3:3] = ["not json", "[" * 100_000, "[]", ""]
-    config = ts.client_config(runs["deliveries"], root)["mcpServers"]["made-up-deliveries"]
-    done = subprocess.run(
-        [config["command"], *config["args"], "--script", str(noisy), "--log", str(log)],
-        input="\n".join(lines) + "\n", capture_output=True, **UTF8, cwd=tmp_path, timeout=120)
-    assert done.returncode == 0, done.stderr
-    answers = [json.loads(line) for line in done.stdout.splitlines()]
-    assert [a["id"] for a in answers] == [1, 2, None, None, None, "three", 4, 5, 6, 7]
-    assert "hello from train.py" in done.stderr and "hello from a child process" in done.stderr
-    by_id = {a["id"]: a for a in answers}
-    assert by_id[1]["result"]["protocolVersion"] == "2025-06-18"
-    assert len(by_id[2]["result"]["tools"]) == 4
-    good = by_id["three"]["result"]
-    assert good["isError"] is False
-    assert json.loads(good["content"][0]["text"]) == good["structuredContent"]
-    assert by_id[4]["result"]["isError"] is True  # "unit" is not an argument
-    assert by_id[5]["error"]["code"] == -32602 and by_id[6]["error"]["code"] == -32601
-    assert [json.loads(line)["client"] for line in log.read_text(encoding="utf-8").splitlines()] == ["test"] * 2
+    lines[2:2] = ["not json", "[" * 100_000, "[]", "", '{"jsonrpc": "2.0", "id": NaN, "method": "ping"}']
+    answers = {}
+    with subprocess.Popen([config["command"], *config["args"], "--log", str(log)], cwd=tmp_path,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          text=True, encoding="utf-8") as server:
+        server.stdin.write("\n".join(lines) + "\n")
+        server.stdin.flush()
+        # Closing stdin ends the session, so read the answers first. Every one has to be real JSON.
+        while not {1, 2, 3, 4, 5, 6, 7} <= set(answers):
+            line = server.stdout.readline()
+            assert line, f"the server stopped after {answers}"
+            answer = json.loads(line, parse_constant=lambda c: pytest.fail(f"{c} is not JSON"))
+            answers[answer.get("id")] = answer
+        rest, _ = server.communicate(timeout=30)
+    assert rest == "" and server.returncode == 0
+    assert answers[1]["result"]["protocolVersion"] == "2025-06-18"
+    assert answers[2]["error"]["code"] == answers[3]["error"]["code"] == -32602
+    assert answers[4]["result"]["isError"] and answers[5]["result"]["isError"] is False
+    assert answers[6]["error"]["code"] == -32601 and answers[7]["result"] == {}
+    # The package refuses a call that is not one before Gradflo sees it, so 2 and 3 are not logged.
+    assert [json.loads(line)["status"] for line in log.read_text(encoding="utf-8").splitlines()] == [
+        "refused", "answered"]
 
 
-def ask(tools, *messages) -> list[dict]:
-    """Send messages to the server's loop; every answer has to be real JSON."""
-    out = io.BytesIO()
-    lines = [m if isinstance(m, bytes) else json.dumps({"jsonrpc": "2.0", **m}).encode()
-             for m in messages]
-    ts.serve(tools, lines, out)
-    return [json.loads(line, parse_constant=lambda c: pytest.fail(f"{c} is not JSON"))
-            for line in out.getvalue().splitlines()]
+def ask(tools, *calls, mode="auto") -> list:
+    """Make `calls` in turn through the official client, without starting a process."""
+    async def talk():
+        async with Client(ts.build_server(tools), mode=mode) as client:
+            return [await client.call_tool(*call) for call in calls]
+    return asyncio.run(talk())
 
 
-@pytest.mark.parametrize("name", [["predict"], {"predict": 1}, None, 3])
-def test_a_tool_name_of_the_wrong_type_does_not_end_the_session(name, deliveries, tmp_path):
-    first, second = ask(ts.Tools(deliveries, tmp_path / "log"),
-                        {"id": 1, "method": "tools/call", "params": {"name": name}},
-                        {"id": 2, "method": "ping"})
-    assert first["id"] == 1 and first["error"]["code"] == -32602
-    assert second == {"jsonrpc": "2.0", "id": 2, "result": {}}
-
-
-def test_a_message_that_breaks_the_server_code_does_not_end_the_session(deliveries, tmp_path,
-                                                                        monkeypatch):
+@pytest.mark.parametrize("mode", ["2026-07-28", "legacy"])
+def test_code_that_breaks_does_not_end_the_session(mode, deliveries, tmp_path, monkeypatch):
     tools = ts.Tools(deliveries, tmp_path / "log")
-    monkeypatch.setattr(tools, "list", lambda: 1 / 0)
-    first, second = ask(tools, {"id": 1, "method": "tools/list"}, {"id": 2, "method": "ping"})
-    assert first["error"]["code"] == -32603 and second["result"] == {}
+
+    async def talk():
+        async with Client(ts.build_server(tools), mode=mode) as client:
+            with monkeypatch.context() as broken:
+                broken.setattr(tools, "list", lambda: 1 / 0)
+                with pytest.raises(MCPError) as caught:
+                    await client.list_tools()
+                assert "division" not in str(caught.value)
+            return await client.call_tool("describe_model")
+    assert asyncio.run(talk()).is_error is False
 
 
 def test_every_answer_is_json_even_when_a_number_is_not(deliveries, tmp_path, monkeypatch):
     tools = ts.Tools(deliveries, tmp_path / "log")
     monkeypatch.setitem(deliveries.found.run.data.metrics, "mape", float("nan"))
-    described, = ask(tools, {"id": 1, "method": "tools/call", "params": {"name": "describe_model"}})
-    assert described["result"]["structuredContent"]["test_metrics"]["mape"] == "NaN"
-    bad_id, = ask(tools, b'{"jsonrpc": "2.0", "id": NaN, "method": "ping"}')
-    assert bad_id["error"]["code"] == -32600
+    described, = ask(tools, ("describe_model",))
+    assert described.structured_content["test_metrics"]["mape"] == "NaN"
     # A model can answer NaN or infinity; that is not a prediction.
     monkeypatch.setattr(deliveries, "score", lambda X: (np.array([np.nan]), None))
-    answer, = ask(tools, {"id": 2, "method": "tools/call", "params": {
-        "name": "predict", "arguments": {"inputs": GOOD, "units": UNITS}}})
-    assert answer["result"]["isError"] and "prediction" not in answer["result"]["structuredContent"]
+    answer, = ask(tools, ("predict", {"inputs": GOOD, "units": UNITS}))
+    assert answer.is_error and "prediction" not in answer.structured_content
     monkeypatch.setattr(deliveries, "score", lambda X: (np.r_[20.0, np.full(len(X) - 1, np.inf)], None))
     assert deliveries.explain(GOOD, UNITS)["status"] == "refused"
 
 
-def test_a_real_mcp_client_can_use_it(project):
-    python = python_with_mcp()
-    if python is None:
-        pytest.skip("no Python on PATH has the mcp package")
-    root, runs = project
-    answer = call_tools(python, runs["deliveries"], root, [
-        ("describe_model", {}), ("predict", {"inputs": GOOD, "units": UNITS}),
-        ("explain_prediction", {"inputs": GOOD, "units": UNITS}),
-        ("check_input", {"inputs": GOOD, "units": UNITS}),
-        ("predict", {"inputs": {**GOOD, "vehicle": "drone"}, "units": UNITS})])
-    assert answer["tools"] == ["describe_model", "predict", "explain_prediction", "check_input"]
-    assert [r["is_error"] for r in answer["results"]] == [False, False, False, False, True]
-    described = answer["results"][0]["content"]
-    assert described["uncertainty"]["measured_coverage"] == pytest.approx(0.9, abs=0.03)
+def test_calls_run_one_at_a_time_and_do_not_block_the_server(deliveries, tmp_path, monkeypatch):
+    tools = ts.Tools(deliveries, tmp_path / "log")
+    running, most, release = [], [], threading.Event()
+
+    def slow(X):
+        running.append(1)
+        most.append(len(running))
+        assert release.wait(30)
+        running.pop()
+        return np.array([20.0]), None
+    monkeypatch.setattr(deliveries, "score", slow)
+
+    async def talk():
+        async with Client(ts.build_server(tools), mode="legacy") as client:
+            calls = [asyncio.create_task(client.call_tool("predict", {
+                "inputs": GOOD, "units": UNITS})) for _ in range(3)]
+            while not running:
+                await asyncio.sleep(0.01)
+            await client.list_tools()  # answered while the model is still busy
+            assert not any(c.done() for c in calls)
+            release.set()
+            return await asyncio.gather(*calls)
+    assert [a.is_error for a in asyncio.run(talk())] == [False] * 3
+    assert most == [1, 1, 1] and len(tools.log.read_text(encoding="utf-8").splitlines()) == 3
 
 
 def test_startup_problems_are_one_line_on_stderr(tmp_path):

@@ -4,7 +4,7 @@ Train a model in a gradflo project, and one command turns it into tools that any
 
 ![Sketch: an agent asks for a prediction, Gradflo checks the input, and the answer is a number with a range, a number with a warning, or a refusal](images/model-as-agent-tool.png)
 
-This is a prototype. It is one new module, `gradflo/tools_server.py`, and nothing else in gradflo uses it yet.
+This is a prototype. It is one new module, `gradflo/tools_server.py`, and nothing else in gradflo uses it yet. The official `mcp` package speaks the protocol, so the tools work with clients of the July 2026 version of MCP and with older ones. The checks, the refusals and the log are Gradflo's own.
 
 ## Why not just call the predict endpoint
 
@@ -130,7 +130,7 @@ One at a time swap with a typical value: each input in turn is replaced by its t
 - **Only your own models.** A model file can run code when it is loaded. The server loads a model only from the project's own tracking store (`.gradflo/`, or `MLFLOW_TRACKING_URI` if the project sets it), never from a path or URL, and does not follow a registry entry that points elsewhere. Anyone who can write to that store can still put a model in it.
 - **It runs your `train.py`.** Reading the training data imports that file and calls `load_data`. It does not train.
 - **Read-only.** No tool trains, deletes, registers or deploys. The local MLflow database is opened in a mode where SQLite refuses writes.
-- **Every call is logged** to `.gradflo/tool_calls.jsonl`, refusals too, with the input values. If the log cannot be written, no answer is given. The file is readable only by you and is not cleaned up, so treat it like the data it holds.
+- **Every call is logged** to `.gradflo/tool_calls.jsonl`, refusals too, with the input values. A message that is not a proper MCP call at all is turned away by the `mcp` package and does not reach the log. If the log cannot be written, no answer is given. The file is readable only by you and is not cleaned up, so treat it like the data it holds.
 
 To match outcomes later, have the agent send its own ID as `reference`:
 
@@ -144,7 +144,7 @@ matched = calls[calls["tool"] == "predict"].merge(outcomes, on="reference")
 
 ## Judge it in five minutes
 
-From a clone of this branch, with a Python on PATH that has the `mcp` package:
+From a clone of this repository:
 
 1. `uv run python tests/tools_server_comparison.py`. Read the 44 lines: the bare answer next to the answer without the mistake, and what the tool did.
 2. Look at the lines that say `answers` under a planted mistake. Those are the misses.
