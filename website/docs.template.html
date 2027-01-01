@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{title}} · gradflo</title>
+<meta name="description" content="{{summary}}">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{root}}style.css">
+<link rel="stylesheet" href="{{root}}docs.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="{{root}}" aria-label="gradflo home">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M4 6c5 0 6 14 12 14s6-6 12-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="14" r="3" fill="var(--accent)"/></svg>
+      <span>gradflo</span>
+    </a>
+    <nav aria-label="Main">
+      <a class="docs" href="{{docs}}index.html">Docs</a>
+      <a class="gh" href="https://github.com/nlauchande/gradflo">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap docs-grid">
+<details class="menu">
+<summary>All pages</summary>
+<nav aria-label="Documentation">
+{{menu}}
+</nav>
+</details>
+
+<main id="main" class="page">
+{{kind}}
+{{body}}
+<p class="source"><a href="{{source}}">This page on GitHub</a></p>
+</main>
+
+{{contents}}
+</div>
+
+<footer>
+  <div class="wrap foot">
+    <span>gradflo is open source under the <a href="https://github.com/nlauchande/gradflo/blob/main/LICENSE">MIT licence</a>.</span>
+    <span><a href="https://github.com/nlauchande/gradflo">GitHub</a> · <a href="{{docs}}index.html">Docs</a></span>
+  </div>
+</footer>
+
+<script>
+// The menu is always open beside the page, and folded above it on a small screen.
+var wide = matchMedia('(min-width: 901px)'), menu = document.querySelector('.menu');
+function fit() { menu.open = wide.matches; }
+fit(); wide.addEventListener('change', fit);
+document.querySelectorAll('.code .copy').forEach(function (b) {
+  b.addEventListener('click', function () {
+    navigator.clipboard.writeText(b.parentElement.querySelector('code').textContent.trimEnd()).then(function () {
+      b.textContent = 'Copied';
+      setTimeout(function () { b.textContent = 'Copy'; }, 1500);
+    });
+  });
+});
+</script>
+</body>
+</html>
