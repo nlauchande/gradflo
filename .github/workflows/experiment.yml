@@ -22,7 +22,7 @@ jobs:
         run: |
           end=$((SECONDS + 720))
           while [ $SECONDS -lt $end ]; do
-            uv run gradflo check classification regression > out.txt 2>&1 && r=ok || r=FAIL
+            uv run gradflo check --only classification regression > out.txt 2>&1 && r=ok || r=FAIL
             grep "^EXP" out.txt | sed "s/$/ RESULT $r/"
             [ $r = ok ] || tail -45 out.txt
           done
