@@ -43,7 +43,8 @@ def test_new_writes_a_complete_project(name, tmp_path, monkeypatch):
             ".env.example", ".python-version", "Dockerfile", "compose.yaml",
             ".dockerignore"} <= files
     assert not (folder / ".git").exists()
-    for path in folder.iterdir():
+    # Every text file, also in the folders inside. The feature store's tables are not text.
+    for path in (p for p in folder.rglob("*") if p.is_file() and p.suffix != ".parquet"):
         assert "{{" not in path.read_text(encoding="utf-8"), path.name
 
     project = tomllib.loads((folder / "pyproject.toml").read_text(encoding="utf-8"))
@@ -117,6 +118,12 @@ def test_new_makes_its_own_git_repository(tmp_path, monkeypatch, capsys):
     assert git("log", "--format=%s") == "Start from the gradflo classification template"
     assert git("status", "--porcelain") == ""
     assert "train.py" in git("ls-files")
+
+    # What MLflow makes when someone trains outside gradflo's JupyterLab.
+    (folder / "mlflow.db").write_text("runs")
+    (folder / "mlruns" / "1").mkdir(parents=True)
+    (folder / "mlruns" / "1" / "model.pkl").write_text("model")
+    assert git("status", "--porcelain") == ""
 
 
 def test_new_refuses_a_folder_with_files_in_it(tmp_path, capsys):

@@ -4,6 +4,7 @@
     gradflo start               start JupyterLab and MLflow for the project you are in
     gradflo check               run the project's script and notebook as a smoke test
     gradflo deploy <run> ...    deploy a trained model (gradflo deploy --help)
+    gradflo features ...        keep one approved list of features for every model
 """
 
 from __future__ import annotations
@@ -13,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from gradflo import __version__, local, scaffold
+from gradflo import __version__, features, local, scaffold
 from gradflo import deploy as d
 
 DEPLOY_HELP = """\
@@ -48,6 +49,11 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("start", help="start MLflow and JupyterLab for this project")
     p.add_argument("--no-browser", action="store_true",
                    help="do not open JupyterLab in the browser")
+    p.add_argument("--panel", action="store_true",
+                   help="also serve a small control panel on 127.0.0.1: what is running, "
+                        "links, deploy a run, stop everything (experimental)")
+
+    features.add_parser(sub)
 
     p = sub.add_parser("check", help="smoke-test this project's script and notebook",
                        description="Run every script and walkthrough notebook in this "
@@ -161,10 +167,10 @@ def main(argv: list[str] | None = None) -> int:
     local.load_dotenv(local.project_root() / ".env")
     args = build_parser().parse_args(argv)
     commands = {"new": cmd_new, "start": local.cmd_start, "check": local.cmd_check,
-                "deploy": cmd_deploy}
+                "deploy": cmd_deploy, "features": features.cmd_features}
     try:
         return commands[args.command](args)
-    except (d.DeployError, scaffold.NewProjectError) as exc:
+    except (d.DeployError, scaffold.NewProjectError, features.FeatureError) as exc:
         print(f"gradflo: {exc}", file=sys.stderr)
         return 2
 

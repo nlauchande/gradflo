@@ -6,7 +6,7 @@
 <title>gradflo: a local machine learning environment in one command</title>
 <meta name="description" content="gradflo creates a machine learning project of your own from a starter template and starts JupyterLab and MLflow experiment tracking with one command, already wired together.">
 <meta property="og:title" content="gradflo">
-<meta property="og:description" content="A local machine learning environment that starts with one command: JupyterLab, MLflow and four starter templates.">
+<meta property="og:description" content="A local machine learning environment that starts with one command: JupyterLab, MLflow and six starter templates.">
 <meta property="og:type" content="website">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -25,7 +25,7 @@
       <a href="#quickstart">Quickstart</a>
       <a href="#templates">Templates</a>
       <a href="#deploy">Deploy</a>
-      <a href="https://github.com/nlauchande/gradflo/blob/main/docs/deploy.md">Docs</a>
+      <a class="docs" href="docs/">Docs</a>
       <a class="gh" href="https://github.com/nlauchande/gradflo">GitHub</a>
     </nav>
   </div>
@@ -99,14 +99,15 @@ uv run gradflo start">
     </div>
     <p>The first command asks which template you want and creates <code>my-project/</code>, a folder of your own with its own git repository. You never clone gradflo or work inside it. uv installs Python and every library, pinned by a lock file.</p>
     <p>The first run downloads a little under 1 GB of libraries. After that it starts in a few seconds and prints two addresses, one for JupyterLab and one for MLflow. Open <code>walkthrough.ipynb</code> to begin, and press Ctrl-C in the terminal to stop both.</p>
+    <p><a class="more" href="docs/tutorials/first-model.html">Follow the first tutorial step by step</a></p>
     <p class="muted">JupyterLab and MLflow listen on your machine only (<code>127.0.0.1</code>), and JupyterLab requires the token in the address that gradflo prints.</p>
   </div>
 </section>
 
 <section id="templates" class="alt">
   <div class="wrap">
-    <h2>Four starter templates</h2>
-    <p class="sub">Each one is a script that trains and logs to MLflow, and a notebook that walks through it: look at the data, train, compare runs, load the model back and predict. Pick one when you create a project, or pass <code>--template</code>, then change its <code>load_data</code> function to use your own data.</p>
+    <h2>Six starter templates</h2>
+    <p class="sub">Each one is a script that logs to MLflow, and a notebook that walks through it step by step. Pick one when you create a project, or pass <code>--template</code>, then put your own data in place of the sample.</p>
     <div class="cards">
       <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/regression">
         <span class="tag">regression</span>
@@ -120,6 +121,12 @@ uv run gradflo start">
         <p>Breast cancer diagnosis data, with a hyperparameter sweep.</p>
         <span class="meta">No extra libraries</span>
       </a>
+      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/feature-store">
+        <span class="tag">feature-store</span>
+        <h3>Predict from approved features</h3>
+        <p>Late flights from New York in 2013, with each feature as it was known at the time.</p>
+        <span class="meta">Experimental. No extra libraries</span>
+      </a>
       <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/vision">
         <span class="tag">vision</span>
         <h3>Classify images</h3>
@@ -131,6 +138,12 @@ uv run gradflo start">
         <h3>Prompt a language model</h3>
         <p>Trace and score it on support tickets, with local Ollama or any OpenAI-compatible API.</p>
         <span class="meta"><code>openai</code>, installed for you</span>
+      </a>
+      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/nursery">
+        <span class="tag">nursery</span>
+        <h3>Improve an agent's prompt</h3>
+        <p>Grow better versions of it, and keep only those that clearly score higher on your cases.</p>
+        <span class="meta">Real runs need Claude Code</span>
       </a>
     </div>
   </div>
@@ -167,7 +180,7 @@ uv run gradflo deploy <run-id> --mode batch --input rows.csv">
 <span class="p">$</span> uv run gradflo deploy &lt;run-id&gt; --mode batch --input rows.csv</pre>
       <button type="button" class="copy">Copy</button>
     </div>
-    <p><a class="more" href="https://github.com/nlauchande/gradflo/blob/main/docs/deploy.md">Read the deployment guide</a></p>
+    <p><a class="more" href="docs/how-to/index.html#move-off-your-laptop">Read the deployment guides</a></p>
   </div>
 </section>
 
@@ -202,7 +215,7 @@ uv run gradflo deploy <run-id> --mode batch --input rows.csv">
 <footer>
   <div class="wrap foot">
     <span>gradflo is open source under the <a href="https://github.com/nlauchande/gradflo/blob/main/LICENSE">MIT licence</a>.</span>
-    <span><a href="https://github.com/nlauchande/gradflo">GitHub</a> · <a href="https://github.com/nlauchande/gradflo/blob/main/docs/deploy.md">Docs</a></span>
+    <span><a href="https://github.com/nlauchande/gradflo">GitHub</a> · <a href="docs/">Docs</a></span>
   </div>
 </footer>
 

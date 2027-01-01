@@ -1,0 +1,19 @@
+# Written by `gradflo features approve`. Commit it with features.toml.
+
+[airport_recent]
+fingerprint = "b65449874354b2d7"
+by = "gradflo (example data)"
+on = "2026-12-23T23:50:40+00:00"
+dates = "checked"
+
+[plane_last_arrival]
+fingerprint = "282637ce9608d053"
+by = "gradflo (example data)"
+on = "2026-12-23T23:50:41+00:00"
+dates = "checked"
+
+[weather]
+fingerprint = "e2756e5913350032"
+by = "gradflo (example data)"
+on = "2026-12-23T23:50:41+00:00"
+dates = "vouched"
