@@ -152,7 +152,7 @@ This is experimental. `uv run gradflo start --panel` also prints a **Panel** add
 
 ![The gradflo control panel](docs/images/panel.png)
 
-It shows whether JupyterLab and MLflow are running, with a button to open each, lists your recent MLflow runs, and has a **Stop gradflo** button that does what Ctrl-C does. **Deploy** on a run serves its model on your machine, the same as `gradflo deploy <run-id> --mode realtime`, on port 5050 or the next free one. Batch predictions and SageMaker stay on the command line.
+It shows whether JupyterLab and MLflow are running, with a button to open each, lists your recent MLflow runs, and has a **Stop gradflo** button that does what Ctrl-C does. **Docs** opens the [documentation](https://nlauchande.github.io/gradflo/docs/). **Deploy** on a run serves its model on your machine, the same as `gradflo deploy <run-id> --mode realtime`, on port 5050 or the next free one. Batch predictions and SageMaker stay on the command line.
 
 If the project has [features](docs/features.md), the panel lists them: what each is, where it comes from, who approved it, how much of it is empty, and its newest rows. **Start DuckDB UI** opens DuckDB's own page over the same data, for looking further with SQL.
 

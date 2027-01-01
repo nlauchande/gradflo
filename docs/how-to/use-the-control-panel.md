@@ -2,7 +2,7 @@
 
 The control panel is one page that shows what is running and can serve a model with a click. It is experimental.
 
-![The control panel, with buttons for JupyterLab and MLflow and a list of recent runs](../images/panel.png)
+![The control panel: JupyterLab, MLflow and a served model with their addresses, and a list of recent runs](../images/panel.png)
 
 ## Open it
 
@@ -12,9 +12,15 @@ uv run gradflo start --panel
 
 The panel opens in place of JupyterLab. Its address, token included, is also printed on the **Panel** line.
 
+**Docs**, at the top, opens this documentation in a new tab.
+
 ## Serve a model
 
 Find the run in the list and choose **Deploy**. The model answers on port 5050, or the next free one, and the panel shows its address. This is the same as `gradflo deploy <run-id> --mode realtime`. [Serve a model](serve-a-model.md) shows how to call it.
+
+**Copy curl** copies a command that calls the model. Put your own columns and rows in it. **Stop** stops the model.
+
+If the model stops with an error, the panel shows the end of its log and where to find the rest. **Deploy again**, on the run, clears the error and tries once more.
 
 Models served from the panel stop when gradflo stops. Batch predictions and SageMaker are on the command line only.
 
@@ -31,7 +37,7 @@ If the project has a feature list, the panel shows each feature, where it comes 
 
 ## Stop everything
 
-**Stop gradflo** does what Ctrl-C does.
+**Stop gradflo** does what Ctrl-C does. The page then shows the command to start again, and comes back by itself when gradflo is running on the same port.
 
 ## Change the port
 
