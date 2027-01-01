@@ -9,7 +9,7 @@ For one model on one or two files, a short DuckDB query is enough. The store pay
 ## Try it
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new late-flights --template feature-store
+uvx gradflo new late-flights --template feature-store
 cd late-flights
 uv run python train.py --no-features     # flight details only
 uv run python train.py                   # with the approved features

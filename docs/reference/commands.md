@@ -24,10 +24,12 @@ Creates a project in a new or empty folder, with its own git repository and firs
 Before you have a project, run it with uvx:
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project
+uvx gradflo new my-project
 ```
 
-The project depends on gradflo from the same place this command came from.
+The project then accepts fixes to that release series, such as `gradflo>=0.1,<0.2`. See [Update gradflo](../how-to/change-your-project.md#update-gradflo).
+
+To try changes that are not released yet, use `uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project`. That project follows the repository instead of the releases.
 
 ## gradflo start
 

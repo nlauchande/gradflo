@@ -41,6 +41,10 @@ The next `uv run` installs it. To see which version you have:
 uv run gradflo --version
 ```
 
+This gets fixes to the release series your project started with. The range is in `pyproject.toml`, for example `gradflo>=0.1,<0.2`. To move to a newer series, change it there first, on every line that names gradflo, and run the same command. The [releases page](https://github.com/nlauchande/gradflo/releases) says what changed.
+
+If `pyproject.toml` has a `gradflo = { git = ... }` line under `[tool.uv.sources]`, the project follows the newest code in the repository. To follow the releases instead, delete that line and run the same command.
+
 Files that came from the template, such as `train.py`, are yours and do not change.
 
 ## Keep your work in git

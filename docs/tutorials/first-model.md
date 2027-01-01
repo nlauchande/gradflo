@@ -7,7 +7,7 @@ You need a terminal and [uv](https://docs.astral.sh/uv/getting-started/installat
 ## Create a project
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project --template regression
+uvx gradflo new my-project --template regression
 ```
 
 After a moment you will see:

@@ -13,7 +13,7 @@ flowchart LR
 ```
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-agent --template nursery
+uvx gradflo new my-agent --template nursery
 ```
 
 Then, in a JupyterLab terminal of `uv run gradflo start`:

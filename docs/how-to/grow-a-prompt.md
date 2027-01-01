@@ -7,7 +7,7 @@ Real runs need [Claude Code](https://claude.com/claude-code) installed and signe
 ## Create the project
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-agent --template nursery
+uvx gradflo new my-agent --template nursery
 cd my-agent
 uv run gradflo start
 ```

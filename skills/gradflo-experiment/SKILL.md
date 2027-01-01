@@ -65,7 +65,7 @@ Seed 0 now tests the earliest period and each next seed a later one. Change the 
 | A prompt or a language model | `llm` | `--prompt`, `--model`, and the prompts in `PROMPTS` |
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-experiment --template classification
+uvx gradflo new my-experiment --template classification
 ```
 
 In an existing gradflo project, use that. `gradflo new --help` lists the templates this version has. If `agent-experiments` is among them and the question is about a coding agent, use that template and its own guide instead of this skill.

@@ -9,7 +9,7 @@ The `agent-experiments` template runs a coding agent many times under a few setu
 One run cannot answer these. The same agent on the same task gives a different result each time, so the template repeats every combination and sets each difference against the spread between identical runs.
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-experiment --template agent-experiments
+uvx gradflo new my-experiment --template agent-experiments
 cd my-experiment
 uv run gradflo start
 ```

@@ -7,7 +7,7 @@ Real runs need [Claude Code](https://claude.com/claude-code) installed and signe
 ## Create the project
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-experiment --template agent-experiments
+uvx gradflo new my-experiment --template agent-experiments
 cd my-experiment
 uv run gradflo start
 ```

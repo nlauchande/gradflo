@@ -7,7 +7,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/). It helps
 ## Create and start the project
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new late-flights --template feature-store
+uvx gradflo new late-flights --template feature-store
 cd late-flights
 uv run gradflo start
 ```
