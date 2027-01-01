@@ -177,10 +177,13 @@ def start_mlflow(state: Path, preferred_port: int, env: dict[str, str], cwd: Pat
     port = free_port(preferred_port)
     uri = f"http://{HOST}:{port}"
     log = state / "logs" / "mlflow.log"
+    # One process, which answers requests in threads. With two or more, a request
+    # can hang for two minutes on Windows, and on any system uvicorn kills a process
+    # that is busy for 5 seconds, along with the requests it was answering.
     proc = spawn(
         [
             sys.executable, "-m", "mlflow", "server",
-            "--host", HOST, "--port", str(port), "--workers", "2",
+            "--host", HOST, "--port", str(port), "--workers", "1",
             "--backend-store-uri", f"sqlite:///{(state / 'mlflow.db').as_posix()}",
             "--artifacts-destination", (state / "artifacts").as_uri(),
         ],
