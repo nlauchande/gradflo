@@ -11,7 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         workers: [1, 2]
-        n: [1, 2, 3, 4, 5, 6, 7]
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       EXP_WORKERS: ${{ matrix.workers }}
     steps:
@@ -20,9 +20,12 @@ jobs:
       - run: uv sync --locked --extra llm
       - shell: bash
         run: |
-          end=$((SECONDS + 720))
+          for i in 1 2 3; do uv run --with psutil python stall.py $EXP_WORKERS 530$i || true; done
+      - shell: bash
+        run: |
+          end=$((SECONDS + 1000))
           while [ $SECONDS -lt $end ]; do
-            uv run gradflo check --only classification regression > out.txt 2>&1 && r=ok || r=FAIL
-            grep "^EXP" out.txt | sed "s/$/ RESULT $r/"
+            uv run gradflo check > out.txt 2>&1 && r=ok || r=FAIL
+            grep "^EXP" out.txt | sed "s/$/ RESULT $r/" || true
             [ $r = ok ] || tail -45 out.txt
           done
