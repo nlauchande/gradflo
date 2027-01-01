@@ -72,7 +72,7 @@ A time without a zone counts as UTC. A date without a time counts as known from 
 
 ### Queries
 
-A query is one `SELECT` in a `.sql` file. It can read the `[files]` by name and nothing else: no other files, and not the internet. Windows with `RANGE BETWEEN INTERVAL ...` are refused with an error. [Use a join instead](../how-to/build-a-feature-list.md#4-calculate-features-with-sql).
+A query is one `SELECT` in a `.sql` file. It can read the `[files]` by name and nothing else: no other files, and not the internet.
 
 ## Approval
 

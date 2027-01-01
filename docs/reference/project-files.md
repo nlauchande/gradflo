@@ -16,6 +16,7 @@ What `gradflo new` creates, and what appears later.
 | `data/` | Your data, and what templates download | No |
 | `.venv/` | The installed libraries. uv makes it again if you delete it | No |
 | `.gradflo/` | Runs, models and logs. See below | No |
+| `mlflow.db`, `mlruns/` | Only there if you [trained outside JupyterLab](../how-to/fix-problems.md#my-run-is-not-in-mlflow) | No |
 
 Some templates add files of their own. See [Templates](templates.md).
 
