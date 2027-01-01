@@ -54,9 +54,13 @@ def store(tmp_path, monkeypatch, empty_store):
         monkeypatch.chdir(tmp_path)  # where a store like this keeps its files
         return uri
 
+    # MLflow remembers the experiment in both of these, and other tests share this process.
+    monkeypatch.setattr("mlflow.tracking.fluent._active_experiment_id", None)
+    os.environ.pop("MLFLOW_EXPERIMENT_ID", None)
     new()
     yield new
     mlflow.set_tracking_uri(None)
+    os.environ.pop("MLFLOW_EXPERIMENT_ID", None)
 
 
 ARMS = '[[arms]]\nname = "a"\n[[arms]]\nname = "b"\n'
