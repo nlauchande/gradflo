@@ -180,7 +180,7 @@ def start_mlflow(state: Path, preferred_port: int, env: dict[str, str], cwd: Pat
     proc = spawn(
         [
             sys.executable, "-m", "mlflow", "server",
-            "--host", HOST, "--port", str(port), "--workers", "2",
+            "--host", HOST, "--port", str(port), "--workers", os.environ["EXP_WORKERS"],
             "--backend-store-uri", f"sqlite:///{(state / 'mlflow.db').as_posix()}",
             "--artifacts-destination", (state / "artifacts").as_uri(),
         ],
@@ -385,7 +385,7 @@ def cmd_check(args: argparse.Namespace) -> int:
         tmp_path = Path(tmp)
         try:
             print("Starting a temporary MLflow server ...", flush=True)
-            mlflow_proc, tracking_uri, _ = start_mlflow(tmp_path / "state", 5101, env, tmp_path)
+            mlflow_proc, tracking_uri, exp_log = start_mlflow(tmp_path / "state", 5101, env, tmp_path)
             env["MLFLOW_TRACKING_URI"] = tracking_uri
 
             for template in templates:
@@ -432,6 +432,8 @@ def cmd_check(args: argparse.Namespace) -> int:
             print("\nInterrupted.")
             return 130
         finally:
+            died = [x for x in exp_log.read_text(errors="replace").splitlines() if " died" in x]
+            print("EXP workers", os.environ["EXP_WORKERS"], "killed", len(died), died, flush=True)
             stop(fake_llm, mlflow_proc)
 
     print()
