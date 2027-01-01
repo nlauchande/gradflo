@@ -10,17 +10,17 @@ Use a JupyterLab terminal (**File > New > Terminal**), or give the address that 
 MLFLOW_TRACKING_URI=http://127.0.0.1:5001 uv run python train.py
 ```
 
-Delete the stray `mlflow.db` and `mlruns` once you have nothing in them you want. They are not in `.gitignore`, so do not commit them.
+Delete the stray `mlflow.db` and `mlruns` once you have nothing in them you want. Git ignores both in a new project. In one made with an older gradflo, add `mlflow.db` and `mlruns/` to `.gitignore`.
 
 ## gradflo started on another port
 
 The usual port was busy, often because another gradflo is running. gradflo takes the next free one and prints it. Use the printed address. For commands that look for MLflow on port 5001, such as `gradflo deploy`, add `--tracking-uri` with that address, or set `MLFLOW_PORT` in `.env`.
 
-## `address already in use` when I serve a model
+## `Port 5050 is already in use` when I serve a model
 
-Port 5050 is taken, most often by a model you are already serving. Stop that one with Ctrl-C, or give the new one another port with `--port 5060`.
+Something else answers on that port, most often a model you are already serving. Stop that one with Ctrl-C, or give the new one the port that the message suggests, such as `--port 5051`.
 
-Watch for this: gradflo can print `Serving` with the new model's run ID just before the error, while the **old** model is still the one answering on that port.
+If you see `address already in use` after `Serving`, your gradflo is older. The **old** model is then still the one answering. [Update gradflo](change-your-project.md#update-gradflo), or stop the old model first.
 
 ## `MLflow is not installed in this environment`
 
@@ -44,7 +44,7 @@ Run `uv run gradflo features approve` in a terminal. It needs a person. An agent
 
 ## `Window RANGE expressions cannot be NULL`
 
-DuckDB accepts a window such as `RANGE BETWEEN INTERVAL 90 DAY PRECEDING`, but gradflo's check of which files a query reads does not. Join the table to itself instead, as in [Build a feature list](build-a-feature-list.md#4-calculate-features-with-sql).
+Older versions of gradflo refused a window such as `RANGE BETWEEN INTERVAL 90 DAY PRECEDING`. [Update gradflo](change-your-project.md#update-gradflo) and draft again.
 
 ## The agent tools say `No tracking store`
 

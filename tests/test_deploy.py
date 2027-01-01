@@ -125,6 +125,19 @@ def test_local_realtime_serves_predictions(trained, monkeypatch):
     assert proc.poll() is not None
 
 
+def test_a_busy_port_is_refused_before_anything_starts(monkeypatch, capsys):
+    """Otherwise the model that is already there answers, and looks like the new one."""
+    monkeypatch.setattr(d.subprocess, "Popen", lambda *a, **k: pytest.fail("it started"))
+    with socket.socket() as other:
+        other.bind(("127.0.0.1", 0))
+        other.listen()
+        port = other.getsockname()[1]
+        assert cli.main(["deploy", "0" * 32, "--mode", "realtime", "--port", str(port)]) == 2
+    out = capsys.readouterr()
+    assert f"Port {port} is already in use" in out.err and "--port" in out.err
+    assert "Serving" not in out.out
+
+
 # ------------------------------------------------------------- sagemaker ---
 
 

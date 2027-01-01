@@ -49,6 +49,15 @@ def test_every_setting_in_env_example_is_in_the_reference():
     assert names and not [name for name in names if f"`{name}`" not in page]
 
 
+def test_the_front_page_shows_every_template():
+    page = (ROOT / "website" / "index.html").read_text(encoding="utf-8")
+    shown = re.findall(r'<a class="card" href="[^"]*/gradflo/templates/([^"/]+)">', page)
+    assert sorted(shown) == sorted(scaffold.TEMPLATES)
+    count = {4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight"}[len(shown)]
+    assert f"<h2>{count.capitalize()} starter templates</h2>" in page
+    assert f"{count} starter templates" in page
+
+
 def test_every_template_and_its_options_are_in_the_reference():
     page = read("templates.md")
     for template in scaffold.TEMPLATES.values():

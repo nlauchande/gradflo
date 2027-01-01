@@ -18,6 +18,7 @@ from __future__ import annotations
 import os
 import re
 import shlex
+import socket
 import subprocess
 import sys
 import time
@@ -27,6 +28,8 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from gradflo.local import free_port
 
 MODES = ("realtime", "batch")
 TARGETS = ("local", "sagemaker")
@@ -215,8 +218,19 @@ def describe(spec: DeploySpec) -> str:
 # ----------------------------------------------------------------- local ---
 
 
+def check_port(host: str, port: int) -> None:
+    """Stop if something already answers there. It would pass for the new model."""
+    try:
+        socket.create_connection((host, port), timeout=2).close()
+    except OSError:
+        return
+    raise DeployError(f"Port {port} is already in use, perhaps by another model you are serving. "
+                      f"Stop that one, or add --port {free_port(port + 1)}.")
+
+
 def start_local_server(spec: DeploySpec, timeout: float = 120) -> subprocess.Popen:
     """Start `mlflow models serve` and return once it answers /ping."""
+    check_port(spec.host, spec.port)
     env = os.environ.copy()
     env["NO_PROXY"] = ",".join(filter(None, [env.get("NO_PROXY"), "127.0.0.1", "localhost"]))
     proc = subprocess.Popen(serve_command(spec), env=env, stdin=subprocess.DEVNULL)
