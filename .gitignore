@@ -147,3 +147,5 @@ mlruns
 .gradflo/
 # datasets downloaded by the templates
 data/
+# The built website
+_site/

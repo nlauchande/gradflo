@@ -4,6 +4,8 @@ A local machine learning environment that starts with one command: JupyterLab, M
 
 Website: <https://nlauchande.github.io/gradflo/>
 
+Documentation: <https://nlauchande.github.io/gradflo/docs/>
+
 ## Quickstart
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/) and nothing else. uv installs Python and every library for you.
@@ -170,7 +172,7 @@ Nothing in the templates is tied to your machine. Three things can move, indepen
 
 ## Working on gradflo itself
 
-Clone this repository only to change gradflo. `uv run pytest` runs the tests, `uv run gradflo check` runs every bundled template, and `uv run gradflo new ../scratch` creates a project that uses your clone.
+Clone this repository only to change gradflo. `uv run pytest` runs the tests, `uv run gradflo check` runs every bundled template, and `uv run gradflo new ../scratch` creates a project that uses your clone. The [documentation](docs/index.md) is Markdown in `docs/`; `uv run docs/build.py _site` builds the website with it and checks every link.
 
 ## Licence
 

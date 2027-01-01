@@ -1,12 +1,12 @@
 name: website
 
-# Publishes website/ to GitHub Pages (https://nlauchande.github.io/gradflo/).
+# Publishes website/ and the documentation in docs/ to GitHub Pages (https://nlauchande.github.io/gradflo/).
 # One-time setup: Settings > Pages > Source: "GitHub Actions".
 
 on:
   push:
     branches: [main]
-    paths: ["website/**", ".github/workflows/pages.yml"]
+    paths: ["website/**", "docs/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -26,9 +26,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Build the documentation
+        run: uv run docs/build.py _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: website
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4
