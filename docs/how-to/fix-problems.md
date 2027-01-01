@@ -30,6 +30,10 @@ You ran `gradflo` outside a project. Go into your project's folder and use `uv r
 
 gradflo prints the last lines of its log. The whole logs are `mlflow.log` and `jupyter.log` in `.gradflo/logs/`.
 
+## `API request to http://127.0.0.1:5001 ... failed`, with `Read timed out` or `Connection reset`
+
+Older versions of gradflo ran MLflow as two processes, and now and then a request got no answer, mostly on Windows. gradflo now runs it as one. [Update gradflo](change-your-project.md#update-gradflo), then run the script or cell again.
+
 ## JupyterLab asks for a token or password
 
 Use the whole address gradflo printed, with `?token=` and what follows. The token is also in `.gradflo/jupyter_token`, and stays the same between starts.

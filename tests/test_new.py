@@ -152,3 +152,13 @@ def test_dotenv_of_the_project_applies_to_deploy(tmp_path, monkeypatch, capsys):
         assert "eu-west-3" in capsys.readouterr().out
     finally:
         os.environ.pop("AWS_DEFAULT_REGION", None)
+
+
+def test_mlflow_runs_as_one_process(tmp_path, monkeypatch):
+    """With two, requests were lost now and then, mostly on Windows."""
+    started = []
+    monkeypatch.setattr(local, "spawn", lambda cmd, *args: started.append(cmd))
+    monkeypatch.setattr(local, "wait_until_up", lambda *args: None)
+    local.start_mlflow(tmp_path, 5601, {}, tmp_path)
+    command = started[0]
+    assert command[command.index("--workers") + 1] == "1"
