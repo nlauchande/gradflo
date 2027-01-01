@@ -33,7 +33,7 @@ curl http://127.0.0.1:5050/invocations -H 'Content-Type: application/json' \
 
 If a column is missing, the answer is an error that names it. If a value is wrong but still a number, you get a prediction anyway. When the caller is an agent, [the agent tools](connect-an-agent.md) are safer.
 
-To serve a second model at the same time, give it a port of its own with `--port 5060`.
+To serve a second model at the same time, give it a port of its own with `--port 5060`. gradflo stops with an error if something already answers on the port.
 
 > The server has no password. By default only your machine can reach it. Do not pass `--host 0.0.0.0` on a network you do not trust.
 

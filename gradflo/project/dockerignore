@@ -1,6 +1,8 @@
 .git
 .venv
 .gradflo
+mlflow.db
+mlruns
 .env
 data
 **/__pycache__

@@ -171,6 +171,47 @@ def test_a_query_cannot_open_the_file_to_dodge_the_check(flights, monkeypatch):
         store.date_check(features.read_project().files, group)
 
 
+SPENT = """
+SELECT customer_id, day,
+       sum(balance) OVER (PARTITION BY customer_id ORDER BY day
+                          RANGE BETWEEN INTERVAL 3 DAY PRECEDING AND {end}) AS spent
+FROM balances"""
+
+
+def test_a_window_over_an_interval_is_a_query_like_any_other(shop, monkeypatch):
+    assert gradflo("draft") == 0
+    add_query(shop, "spent", SPENT.format(end="CURRENT ROW"))
+    assert gradflo("draft") == 0
+    assert approve(monkeypatch) == 0
+    project = features.read_project()
+    group = project.groups["spent"]
+    assert group.uses == ("balances",)
+    assert features._dates(project, group)[0] == "checked"
+    assert [row[-1] for row in store.preview(project.connect(), group)["rows"]] == ["60", "30", "10"]
+
+
+def test_a_window_that_looks_ahead_cannot_be_approved(shop, monkeypatch, capsys):
+    assert gradflo("draft") == 0
+    add_query(shop, "spent", SPENT.format(end="INTERVAL 5 DAY FOLLOWING"))
+    assert gradflo("draft") == 0
+    assert approve(monkeypatch) == 1
+    assert "CANNOT BE APPROVED: uses the future" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("sql, tables", [
+    ("WITH a AS (SELECT * FROM x), b AS (SELECT * FROM A) SELECT * FROM b JOIN y USING (k)", "x y"),
+    ("WITH x AS (SELECT * FROM x) SELECT * FROM x", "x"),
+    ("WITH a AS (SELECT 1 AS k) SELECT k FROM a UNION ALL SELECT k FROM main.a", "a"),
+    ("WITH RECURSIVE r AS (SELECT 1 AS n UNION ALL SELECT n + 1 FROM r, x) SELECT * FROM r", "x"),
+    ("SELECT * FROM (WITH z AS (SELECT 1 AS k) SELECT * FROM z) q JOIN z USING (k)", "z"),
+    ("SELECT (SELECT max(v) FROM x) FROM y WHERE k IN (SELECT k FROM \"Odd name\")",
+     "Odd name,x,y"),
+])
+def test_the_files_a_query_reads(sql, tables):
+    expected = tables.split("," if "," in tables else " ")
+    assert store.check_sql(duckdb.connect(), "q", sql) == tuple(expected)
+
+
 def test_the_templates_approvals_are_real(flights):
     project = features.read_project()
     assert [project.state(g) for g in project.groups.values()] == ["approved"] * 3

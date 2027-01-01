@@ -11,6 +11,7 @@ listed in features/features.toml and nothing else. It cannot write or go online.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -98,9 +99,35 @@ def check_sql(con, name: str, sql: str) -> tuple[str, ...]:
         statements = con.extract_statements(sql)
         if len(statements) != 1 or statements[0].type != duckdb.StatementType.SELECT:
             raise FeatureError(f"{name}: write one SELECT, and nothing else, in its SQL file.")
-        return tuple(sorted(con.get_table_names(sql)))
+        # DuckDB's own get_table_names also works out types, without knowing the tables,
+        # and so refuses good queries: windows over an INTERVAL, or joins with USING.
+        tree = json.loads(con.execute("SELECT json_serialize_sql(?::VARCHAR)", [sql]).fetchone()[0])
     except duckdb.Error as exc:
         raise FeatureError(f"{name}: {str(exc).splitlines()[0]}") from exc
+    if tree["error"]:
+        raise FeatureError(f"{name}: {tree['error_message']}")
+    return tuple(sorted(_tables(tree["statements"], frozenset())))
+
+
+def _tables(node, named: frozenset[str]) -> set[str]:
+    """The tables in a parsed query, leaving out the ones it makes itself in WITH."""
+    if isinstance(node, list):
+        return set().union(*(_tables(part, named) for part in node))
+    if not isinstance(node, dict):
+        return set()
+    found: set[str] = set()
+    for part in (node.get("cte_map") or {}).get("map", []):
+        itself = part["key"].lower()
+        # A WITH query sees the ones before it. It sees itself only if it is recursive:
+        # in `WITH orders AS (SELECT * FROM orders)` the second one is the real table.
+        query = part["value"]["query_node"]
+        recursive = query["type"] == "RECURSIVE_CTE_NODE"
+        found |= _tables(query, named | {itself} if recursive else named)
+        named |= {itself}
+    if node.get("type") == "BASE_TABLE" and (
+            node["schema_name"] or node["table_name"].lower() not in named):
+        found.add(node["table_name"])
+    return found.union(*(_tables(v, named) for k, v in node.items() if k != "cte_map"))
 
 
 def relation(group: Group) -> str:

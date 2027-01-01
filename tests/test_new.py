@@ -103,6 +103,12 @@ def test_new_makes_its_own_git_repository(tmp_path, monkeypatch, capsys):
     assert git("status", "--porcelain") == ""
     assert "train.py" in git("ls-files")
 
+    # What MLflow makes when someone trains outside gradflo's JupyterLab.
+    (folder / "mlflow.db").write_text("runs")
+    (folder / "mlruns" / "1").mkdir(parents=True)
+    (folder / "mlruns" / "1" / "model.pkl").write_text("model")
+    assert git("status", "--porcelain") == ""
+
 
 def test_new_refuses_a_folder_with_files_in_it(tmp_path, capsys):
     (tmp_path / "taken").mkdir()
