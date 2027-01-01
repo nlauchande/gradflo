@@ -4,136 +4,213 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>gradflo panel</title>
+<meta name="color-scheme" content="light dark">
+<title>gradflo control panel</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2310201c'/%3E%3Cpath d='M5 8c5 0 6 13 11 13s6-6 11-6' fill='none' stroke='%23f4f1ea' stroke-width='3' stroke-linecap='round'/%3E%3Ccircle cx='26' cy='15' r='3' fill='%232fbf8f'/%3E%3C/svg%3E">
 <style>
+/* The look of the gradflo website (website/style.css). The page has to work offline and
+   on its own, so the colours are repeated here; a test keeps the two the same. */
 :root {
   --bg: #faf8f3; --bg-alt: #f1eee6; --fg: #15211e; --muted: #5a6763;
   --line: #dcd8cc; --card: #ffffff; --accent: #0f8f68; --accent-2: #c9781a;
-  --danger: #b3382c; --on-accent: #ffffff;
+  --term: #10201c; --term-fg: #dfe9e4; --term-dim: #8ba39b;
   --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --danger: #b3382c;
 }
 @media (prefers-color-scheme: dark) {
   :root {
     --bg: #0d1614; --bg-alt: #121e1b; --fg: #e8efec; --muted: #9bada6;
     --line: #24342f; --card: #15231f; --accent: #3fd0a0; --accent-2: #f0a94a;
-    --danger: #f0867a; --on-accent: #06231a;
+    --term: #070d0c;
+    --danger: #f0867a;
   }
 }
 * { box-sizing: border-box; }
-body { margin: 0; font: 15px/1.5 var(--sans); color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased; }
+body { margin: 0; font: 16px/1.55 var(--sans); color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased; }
 a { color: var(--accent); text-underline-offset: 3px; }
-a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-code, pre { font-family: var(--mono); font-size: .88em; }
-.wrap { max-width: 960px; margin: 0 auto; padding: 0 24px 56px; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--line); }
-.brand { font: 600 1.2rem var(--mono); letter-spacing: -.02em; }
-.brand small { font: 400 .8rem var(--sans); color: var(--muted); margin-left: 8px; letter-spacing: 0; }
-.project { color: var(--muted); font: .82rem var(--mono); margin-top: 2px; overflow-wrap: anywhere; }
-h2 { font-size: .78rem; font-family: var(--mono); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 34px 0 12px; }
+:is(a, button, summary, .table):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+code, pre { font-family: var(--mono); }
+footer code { white-space: nowrap; }
+p code, footer code { font-size: .88em; background: var(--bg-alt); border: 1px solid var(--line); border-radius: 5px; padding: .1em .35em; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
 .muted { color: var(--muted); }
 .hidden { display: none !important; }
 
-button, .btn { font: 500 .88rem var(--sans); border-radius: 8px; padding: 7px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--fg); text-decoration: none; display: inline-block; white-space: nowrap; }
+.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.top-in { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 60px; }
+.brand { display: flex; align-items: center; gap: 9px; font: 600 1.15rem var(--mono); letter-spacing: -.02em; }
+.brand small { font: 400 .95rem var(--sans); letter-spacing: 0; color: var(--muted); margin-left: 5px; }
+.top nav { display: flex; align-items: center; gap: 20px; font-size: .95rem; }
+.top nav a { color: var(--muted); text-decoration: none; }
+.top nav a:hover { color: var(--fg); }
+
+h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); line-height: 1.15; letter-spacing: -.035em; margin: 44px 0 6px; overflow-wrap: anywhere; }
+h2 { font-size: 1.45rem; line-height: 1.2; letter-spacing: -.025em; margin: 52px 0 8px; }
+.where { margin: 0 0 24px; color: var(--muted); font: .88rem var(--mono); overflow-wrap: anywhere; }
+
+button, .btn { font: 550 .92rem/1.4 var(--sans); border-radius: 10px; padding: 7px 15px; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--fg); text-decoration: none; display: inline-block; white-space: nowrap; }
 button:hover, .btn:hover { border-color: var(--muted); }
-button:disabled { opacity: .55; cursor: default; }
-.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button:disabled { opacity: .6; cursor: default; }
+.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.primary:hover { opacity: .88; }
 .danger { color: var(--danger); }
 .danger.solid { background: var(--danger); border-color: var(--danger); color: var(--bg); }
 
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
-.card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.card h3 { margin: 0; font-size: 1.02rem; }
-.card p { margin: 4px 0 0; }
-.addr { font: .8rem var(--mono); color: var(--muted); overflow-wrap: anywhere; }
-.state { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--muted); }
+.state { display: inline-flex; align-items: center; gap: 7px; font-size: .9rem; color: var(--muted); white-space: nowrap; }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
-.running .dot { background: var(--accent); }
-.starting .dot { background: var(--accent-2); animation: pulse 1s infinite; }
+.running .dot, .approved .dot { background: var(--accent); }
+.starting .dot, .draft .dot, .changed .dot { background: var(--accent-2); }
+.starting .dot { animation: pulse 1s infinite; }
 .failed .dot, .stopped .dot { background: var(--danger); }
 @keyframes pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .starting .dot { animation: none; } }
 
-.dep { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; align-items: center; }
-.dep + .dep { margin-top: 12px; }
-.dep pre { grid-column: 1 / -1; margin: 6px 0 0; padding: 10px 12px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
-.dep .actions { display: flex; gap: 8px; }
+/* What is running: the terminal from the website's front page, with buttons. */
+.term { --accent: #6fe0b8; --accent-2: #f0a94a; --danger: #f0867a; --muted: var(--term-dim); background: var(--term); color: var(--term-fg); border-radius: 14px; box-shadow: 0 30px 60px -30px #0008, 0 0 0 1px #ffffff14 inset; padding: 6px 24px; }
+.term .row { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr) 190px; gap: 4px 24px; align-items: center; padding: 16px 0; }
+.term .row + .row, .term .none { border-top: 1px solid #ffffff14; }
+.term strong { color: #fff; font-size: 1.05rem; display: block; overflow-wrap: anywhere; }
+.addr { font: .92rem var(--mono); color: var(--accent); overflow-wrap: anywhere; }
+.note { color: var(--muted); font-size: .92rem; }
+.actions { display: flex; gap: 8px; }
+.term .row .actions { justify-content: flex-end; }
+.term button { color: var(--term-fg); background: #ffffff1a; border-color: #ffffff2e; }
+.term button:hover { background: #ffffff2e; }
+.term .danger { color: var(--danger); }
+.term .primary { color: #10201c; background: var(--term-fg); border-color: var(--term-fg); }
+.term pre { grid-column: 1 / -1; margin: 8px 0 0; padding: 12px 14px; background: #ffffff0f; border-radius: 8px; font-size: .84rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.term .none { margin: 0; padding: 16px 0; }
 
-.table { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
-table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-th { font-size: .78rem; font-weight: 500; color: var(--muted); }
-tr:last-child td { border-bottom: 0; }
+.table { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .95rem; }
+th, td { text-align: left; padding: 11px 20px 11px 0; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th:last-child, td:last-child { padding-right: 0; }
+th { font-size: .88rem; font-weight: 550; color: var(--muted); }
+#runs td { height: 59px; }
+#runs td:first-child { font-weight: 600; }
 td.num, td.act { white-space: nowrap; }
 td.act { text-align: right; }
-.metric { font: .8rem var(--mono); color: var(--muted); margin-right: 10px; white-space: nowrap; }
-.group { padding: 0; }
-.group + .group { margin-top: 12px; }
-.group summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 14px 18px; cursor: pointer; }
-.group summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
-.group summary strong { min-width: 150px; }
-.group summary .state { margin-left: auto; }
-.group .body { border-top: 1px solid var(--line); padding: 14px 18px 18px; }
-.group .body > p { margin: 0 0 12px; }
-.group .table { border-radius: 8px; margin-bottom: 14px; }
-.group .table.rows { max-height: 260px; overflow: auto; }
-.group th, .group td { padding: 6px 12px; }
-.group .rows td, .group .rows th { font: .8rem var(--mono); white-space: nowrap; }
-.group pre { margin: 0 0 14px; padding: 10px 12px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
-.group h3 { font-size: .82rem; font-weight: 500; color: var(--muted); margin: 0 0 6px; }
-.approved .dot { background: var(--accent); }
-.draft .dot, .changed .dot { background: var(--accent-2); }
-.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
-.bar .muted { font-size: .88rem; flex: 1 1 320px; }
-.bar pre { flex-basis: 100%; margin: 0; padding: 10px 12px; background: var(--bg-alt); border-radius: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.metric { display: inline-block; font: .86rem var(--mono); margin-right: 16px; white-space: nowrap; }
+.metric span { color: var(--muted); }
 
-.empty { padding: 18px; color: var(--muted); }
-.banner { margin-top: 20px; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--danger); color: var(--danger); background: var(--card); }
-.banner code { color: var(--fg); }
-footer { margin-top: 34px; color: var(--muted); font-size: .88rem; }
-dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); padding: 22px 24px; max-width: 420px; }
+.group { border-top: 1px solid var(--line); }
+.group:last-child { border-bottom: 1px solid var(--line); }
+.group summary { display: grid; grid-template-columns: 12px minmax(150px, 1fr) minmax(0, 2fr) 190px; gap: 2px 12px; align-items: center; padding: 15px 0; cursor: pointer; list-style: none; }
+.group summary::-webkit-details-marker { display: none; }
+.group summary::before { content: ""; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.group[open] summary::before { transform: rotate(45deg); }
+.group summary:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+.group summary .state { justify-self: end; }
+.group strong { overflow-wrap: anywhere; }
+.group .body { padding: 2px 0 26px 24px; }
+.group .body > p { margin: 0 0 12px; max-width: 46em; }
+.group .table { margin-bottom: 22px; }
+.group .rows { max-height: 264px; overflow: auto; }
+.group .rows thead th { position: sticky; top: 0; background: var(--bg); }
+.group th, .group td { padding-block: 7px; }
+.group .rows :is(td, th) { font: .86rem var(--mono); white-space: nowrap; }
+.group pre { margin: 0; padding: 18px 20px; background: var(--term); color: var(--term-fg); border-radius: 12px; font-size: .86rem; line-height: 1.65; overflow-x: auto; }
+.group h3 { font-size: 1rem; letter-spacing: -.01em; margin: 0 0 4px; }
+.group h3:has(+ pre) { margin-bottom: 10px; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 20px; }
+.bar .muted { font-size: .92rem; flex: 1 1 320px; max-width: 46em; }
+.bar pre { flex-basis: 100%; margin: 0; padding: 12px 14px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: 8px; font-size: .84rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.empty { margin: 0; padding: 14px 0; border-block: 1px solid var(--line); color: var(--muted); }
+
+.banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--danger); color: var(--danger); background: var(--card); overflow-wrap: anywhere; }
+.off { max-width: 620px; padding: 60px 0 20px; }
+.off p { color: var(--muted); }
+.cmd { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--term); color: var(--term-fg); border-radius: 12px; padding: 12px 12px 12px 18px; margin: 20px 0; }
+.cmd .p { color: #f0a94a; user-select: none; }
+.cmd button { color: var(--term-fg); background: #ffffff1a; border-color: #ffffff2e; }
+
+footer { border-top: 1px solid var(--line); margin-top: 64px; padding: 26px 0 36px; font-size: .9rem; color: var(--muted); }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 32px; }
+.foot span:first-child { max-width: 46em; }
+dialog { border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--fg); padding: 24px; max-width: 440px; }
 dialog::backdrop { background: #0008; }
-dialog h3 { margin: 0 0 6px; }
-dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+dialog h2 { margin: 0 0 8px; }
+dialog p { margin: 0; }
+dialog .actions { justify-content: flex-end; margin-top: 22px; }
+
+@media (max-width: 720px) {
+  .wrap { padding: 0 18px; }
+  h1 { margin-top: 30px; }
+  h2 { margin-top: 42px; }
+  .term { padding: 4px 18px; }
+  .term .row { grid-template-columns: minmax(0, 1fr) auto; }
+  .term .row > .at { grid-column: 1 / -1; grid-row: 2; }
+  .term .row:has(.two) { grid-template-columns: minmax(0, 1fr); }
+  .term .two { justify-content: flex-start; margin-top: 8px; }
+  .group summary { grid-template-columns: 12px minmax(0, 1fr) auto; }
+  .group summary > .about { grid-column: 2 / -1; grid-row: 2; font-size: .92rem; }
+  .group .body { padding-left: 0; }
+  /* Each run becomes a block, so that Deploy is never off the side of the screen. */
+  #runs thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #runs :is(table, tbody) { display: block; }
+  #runs tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+  #runs td { display: block; height: auto; padding: 0; border: 0; grid-column: 1; overflow-wrap: anywhere; }
+  #runs td.act { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+  #runs td.metrics { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) { .brand small { display: none; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
-    <div>
-      <div class="brand">gradflo<small id="version">control panel</small></div>
-      <div class="project" id="project"></div>
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M4 6c5 0 6 14 12 14s6-6 12-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="14" r="3" fill="var(--accent)"/></svg>
+      <span>gradflo</span><small>control panel</small>
     </div>
-    <button class="danger" id="stop-all">Stop gradflo</button>
-  </header>
+    <nav aria-label="Main">
+      <a href="https://nlauchande.github.io/gradflo/docs/" target="_blank" rel="noopener noreferrer">Docs</a>
+      <button class="danger" id="stop-all">Stop gradflo</button>
+    </nav>
+  </div>
+</header>
 
-  <div class="banner hidden" id="banner" role="status"></div>
+<div class="wrap">
+  <div class="banner hidden" id="banner" role="alert">
+    <span id="banner-text"></span>
+    <button id="banner-close">Dismiss</button>
+  </div>
+
+  <div class="off hidden" id="off" role="status">
+    <h1>gradflo is not running</h1>
+    <p>Your runs and files are kept. To start it again, run this in your project:</p>
+    <div class="cmd">
+      <code><span class="p">$</span> uv run gradflo start --panel</code>
+      <button id="copy-start">Copy</button>
+    </div>
+  </div>
 
   <main id="main">
-    <h2>Running</h2>
-    <div class="cards" id="services"></div>
+    <h1 id="project">Your project</h1>
+    <p class="where" id="where">Reading what is running ...</p>
+    <div class="term hidden" id="running"></div>
 
-    <h2>Deployed models</h2>
-    <div class="card" id="deployments"></div>
+    <h2>Recent runs</h2>
+    <div id="runs"></div>
 
     <h2>Features</h2>
     <div id="features"></div>
     <div class="bar hidden" id="duckdb"></div>
-
-    <h2>Recent runs</h2>
-    <div class="table" id="runs"></div>
-
-    <footer>
-      Deploying here serves the model on this machine, like
-      <code>gradflo deploy &lt;run&gt; --mode realtime</code>. Batch predictions and SageMaker
-      are still on the command line: <code>uv run gradflo deploy --help</code>.
-    </footer>
   </main>
 </div>
 
-<dialog id="confirm">
-  <h3>Stop gradflo?</h3>
+<footer>
+  <div class="wrap foot">
+    <span>Deploy serves a model on this computer. For batch predictions and SageMaker, use
+      <code>uv run gradflo deploy</code>: see the
+      <a href="https://nlauchande.github.io/gradflo/docs/how-to/index.html#move-off-your-laptop" target="_blank" rel="noopener noreferrer">deployment guides</a>.</span>
+    <span id="version"></span>
+  </div>
+</footer>
+
+<dialog id="confirm" aria-labelledby="confirm-title">
+  <h2 id="confirm-title">Stop gradflo?</h2>
   <p class="muted">This stops JupyterLab, MLflow and any deployed models. Save your notebooks
     first. Your runs and files are kept.</p>
   <div class="actions">
@@ -145,8 +222,8 @@ dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top
 <script>
 const token = new URLSearchParams(location.search).get("token") || "";
 const $ = (id) => document.getElementById(id);
-let stopped = false;
-let busy = new Set();  // model ids with a deploy request in flight
+let busy = new Set();  // model and deployment ids with a request in flight
+const DOCS = "https://nlauchande.github.io/gradflo/docs/";
 
 // Everything shown comes from MLflow, your data or the file system, so it is only ever
 // set as text, never as HTML.
@@ -191,63 +268,104 @@ function curlFor(dep) {
          `  -d '{"dataframe_split": {"columns": [...], "data": [[...]]}}'`;
 }
 
+async function copy(button, text) {
+  const label = button.dataset.label ||= button.textContent;
+  try {
+    await navigator.clipboard.writeText(text);
+    button.textContent = "Copied";
+  } catch { button.textContent = "Could not copy"; }
+  setTimeout(() => { button.textContent = label; }, 1500);
+}
+
+// The page asks for news every few seconds. A part of it is only drawn again when what it
+// shows has changed, so that selected text stays selected, and the keyboard focus goes
+// back to the same control (its data-key) when it has.
+const drawn = {};
+function draw(id, shows, build) {
+  const now = JSON.stringify(shows);
+  if (drawn[id] === now) return;
+  drawn[id] = now;
+  const focused = $(id).contains(document.activeElement) && document.activeElement.dataset.key;
+  $(id).replaceChildren(...[build()].flat().filter(Boolean));
+  if (focused) $(id).querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus();
+}
+
+function serviceRow(s) {
+  return h("div", { class: "row" },
+    h("div", {}, h("strong", {}, s.name), stateBadge(s.state)),
+    h("div", { class: "at" }, h("div", { class: "addr" }, s.url.split("?")[0]),
+      h("div", { class: "note" }, s.note)),
+    h("div", { class: "actions" },
+      h("a", { class: "btn primary", href: s.url, target: "_blank", rel: "noopener",
+               "aria-label": `Open ${s.name}`, "data-key": `open-${s.name}` }, "Open")));
+}
+
+function deploymentRow(d) {
+  const failed = d.state === "failed", stopping = busy.has(d.id);
+  const copies = d.state === "running";
+  return h("div", { class: "row" },
+    h("div", {}, h("strong", {}, d.run_name), stateBadge(d.state)),
+    h("div", { class: "at" },
+      h("div", { class: failed ? "note" : "addr" }, failed ? `Full log: ${d.log}` : d.endpoint),
+      failed ? null : h("div", { class: "note" }, "model from your runs")),
+    h("div", { class: copies ? "actions two" : "actions" },
+      copies ? h("button", { onclick: (e) => copy(e.target, curlFor(d)),
+                             "data-key": `curl-${d.id}` }, "Copy curl") : null,
+      h("button", { class: "danger", disabled: stopping, onclick: () => stopModel(d),
+                    "aria-label": `${failed ? "Dismiss" : "Stop"} ${d.run_name}`,
+                    "data-key": `stop-${d.id}` },
+        failed ? "Dismiss" : stopping ? "Stopping ..." : "Stop")),
+    failed ? h("pre", {}, d.error || "The model server exited.") : null);
+}
+
+function runAction(r, dep) {
+  if (dep && dep.state === "running") return h("span", { class: "muted" }, `Serving on :${dep.port}`);
+  if (dep && dep.state === "starting") return h("span", { class: "muted" }, `Starting on :${dep.port}`);
+  if (!r.model_id) return h("span", { class: "muted" }, "No model logged");
+  const deploying = busy.has(r.model_id);
+  return h("button", { disabled: deploying, onclick: () => deploy(r, dep),
+                       "aria-label": `Deploy ${r.name}`, "data-key": `deploy-${r.run_id}` },
+    deploying ? "Deploying ..." : dep ? "Deploy again" : "Deploy");
+}
+
+function runsTable(runs, serving) {
+  // The roles are spelled out because the phone layout stops this from being laid out as a table.
+  return h("table", { role: "table" },
+    h("thead", { role: "rowgroup" }, h("tr", { role: "row" },
+      ...["Run", "Experiment", "Started", "Metrics", "Model"].map((t) =>
+        h("th", { scope: "col", role: "columnheader", class: t === "Model" ? "act" : null,
+                  style: t === "Model" ? "text-align: right" : null }, t)))),
+    h("tbody", { role: "rowgroup" }, ...runs.map((r) => h("tr", { role: "row" },
+      h("td", { role: "cell" }, h("a", { href: r.url, target: "_blank", rel: "noopener",
+                                         "data-key": `run-${r.run_id}` }, r.name)),
+      h("td", { role: "cell" }, r.experiment),
+      h("td", { role: "cell", class: "num muted" }, ago(r.started)),
+      h("td", { role: "cell", class: "metrics" }, ...r.metrics.map((m) =>
+        h("span", { class: "metric" }, h("span", {}, m.key), ` ${Number(m.value).toPrecision(4)}`))),
+      h("td", { role: "cell", class: "act" }, runAction(r, serving.get(r.run_id)))))));
+}
+
 function render(status) {
-  $("version").textContent = `control panel · ${status.version}`;
-  $("project").textContent = status.project;
+  const name = status.project.split(/[\\/]/).filter(Boolean).pop() || status.project;
+  document.title = `${name} | gradflo control panel`;
+  $("project").textContent = name;
+  $("where").textContent = status.project;
+  $("version").textContent = `gradflo ${status.version}`;
 
-  $("services").replaceChildren(...status.services.map((s) =>
-    h("div", { class: "card" },
-      h("div", { class: "card-top" },
-        h("h3", {}, s.name),
-        h("a", { class: "btn primary", href: s.url, target: "_blank", rel: "noopener" }, "Open")),
-      h("p", {}, stateBadge(s.state)),
-      h("p", { class: "muted" }, s.note),
-      h("p", { class: "addr" }, s.url.split("?")[0]))));
+  const { services, deployments, runs, runs_error } = status;
+  $("running").classList.remove("hidden");
+  draw("running", [services, deployments, [...busy]], () => [
+    ...services.map(serviceRow), ...deployments.map(deploymentRow),
+    deployments.length ? null : h("p", { class: "none note" },
+      "No model is being served. Choose Deploy on a run to serve its model on this computer.")]);
 
-  const serving = new Map(status.deployments.map((d) => [d.run_id, d]));
-  $("deployments").replaceChildren(...(status.deployments.length ? status.deployments.map((d) =>
-    h("div", { class: "dep" },
-      h("div", {},
-        h("strong", {}, d.run_name), " ", stateBadge(d.state),
-        h("div", { class: "addr" }, d.state === "failed" ? `log: ${d.log}` : d.endpoint)),
-      h("div", { class: "actions" },
-        d.state === "running" ? h("button", { onclick: (e) => {
-          navigator.clipboard.writeText(curlFor(d));
-          e.target.textContent = "Copied";
-        } }, "Copy curl") : null,
-        h("button", { class: "danger", onclick: () => act("/api/deployments/stop", { id: d.id }) },
-          d.state === "failed" ? "Dismiss" : "Stop")),
-      d.state === "failed" ? h("pre", {}, d.error || "The model server exited.") : null))
-    : [h("div", { class: "muted" },
-        "Nothing deployed. Choose Deploy on a run below to serve its model on this machine.")]));
-
-  if (status.runs_error) {
-    $("runs").replaceChildren(h("div", { class: "empty" }, status.runs_error));
-  } else if (!status.runs.length) {
-    $("runs").replaceChildren(h("div", { class: "empty" },
-      "No runs yet. Open walkthrough.ipynb in JupyterLab, or run python train.py."));
-  } else {
-    $("runs").replaceChildren(h("table", {},
-      h("thead", {}, h("tr", {}, ...["Run", "Experiment", "Started", "Metrics", ""].map(
-        (t) => h("th", { scope: "col" }, t)))),
-      h("tbody", {}, ...status.runs.map((r) => {
-        const dep = serving.get(r.run_id);
-        let action;
-        if (dep) action = h("span", { class: "muted" }, `Serving on :${dep.port}`);
-        else if (!r.model_id) action = h("span", { class: "muted" }, "No model logged");
-        else action = h("button", {
-          disabled: busy.has(r.model_id),
-          onclick: () => deploy(r),
-        }, busy.has(r.model_id) ? "Deploying ..." : "Deploy");
-        return h("tr", {},
-          h("td", {}, h("a", { href: r.url, target: "_blank", rel: "noopener" }, r.name)),
-          h("td", {}, r.experiment),
-          h("td", { class: "num muted" }, ago(r.started)),
-          h("td", {}, ...r.metrics.map((m) =>
-            h("span", { class: "metric" }, `${m.key} ${Number(m.value).toPrecision(4)}`))),
-          h("td", { class: "act" }, action));
-      }))));
-  }
+  const serving = new Map(deployments.map((d) => [d.run_id, d]));
+  draw("runs", [runs, runs_error, runs.map((r) => ago(r.started)), [...busy],
+                deployments.map((d) => [d.run_id, d.state, d.port])], () =>
+    runs_error ? h("p", { class: "empty" }, runs_error)
+    : runs.length ? runsTable(runs, serving)
+    : h("p", { class: "empty" }, "No runs yet. Open ", h("code", {}, "walkthrough.ipynb"),
+        " in JupyterLab, or run ", h("code", {}, "uv run train.py"), "."));
 }
 
 const SAYS = { approved: "Approved", draft: "Not approved", changed: "Changed since approval" };
@@ -257,17 +375,19 @@ async function showFeatures(stamp) {
   if (stamp === featuresStamp) return;
   featuresStamp = stamp;
   if (!stamp) {
-    $("features").replaceChildren(h("div", { class: "card muted" },
-      "No features yet. Put your files in data/ and run ",
-      h("code", {}, "uv run gradflo features draft"), "."));
+    $("features").replaceChildren(h("p", { class: "empty" },
+      "No features yet. Put your files in ", h("code", {}, "data/"), " and run ",
+      h("code", {}, "uv run gradflo features draft"), ". ",
+      h("a", { href: DOCS + "how-to/build-a-feature-list.html", target: "_blank",
+               rel: "noopener noreferrer" }, "How to build a feature list")));
     return;
   }
   if (!$("features").childElementCount)
-    $("features").replaceChildren(h("div", { class: "card muted" }, "Reading the features ..."));
+    $("features").replaceChildren(h("p", { class: "empty" }, "Reading the features ..."));
   let data;
   try { data = await call("/api/features"); } catch (error) { data = { error: error.message }; }
   if (data.error) {
-    $("features").replaceChildren(h("div", { class: "card muted" }, data.error));
+    $("features").replaceChildren(h("p", { class: "empty" }, data.error));
     return;
   }
   const open = new Set([...document.querySelectorAll("#features details[open]")].map((d) => d.id));
@@ -290,9 +410,9 @@ function featureGroup(g, data, open) {
         ? "Its dates were checked by running it again without the later rows."
         : "Its dates are vouched for by that person: a ready-made table cannot be checked.")
     : "No model can use this yet. To approve it, run: uv run gradflo features approve";
-  return h("details", { class: "card group", id: `f-${g.name}`, open: open.has(`f-${g.name}`) },
+  return h("details", { class: "group", id: `f-${g.name}`, open: open.has(`f-${g.name}`) },
     h("summary", {}, h("strong", {}, g.name),
-      h("span", { class: "muted" }, g.error ? "cannot be read" :
+      h("span", { class: "about muted" }, g.error ? "cannot be read" :
         `${g.features.length} feature${g.features.length === 1 ? "" : "s"} from ${g.source}, ` +
         `${g.first} to ${g.last}`),
       h("span", { class: `state ${g.state}` }, h("span", { class: "dot" }), SAYS[g.state])),
@@ -313,12 +433,17 @@ function featureGroup(g, data, open) {
 function showDuckdb(ui, hasFeatures) {
   $("duckdb").classList.toggle("hidden", !hasFeatures);
   if (!hasFeatures) return;
+  draw("duckdb", ui, () => duckdbBar(ui));
+}
+
+function duckdbBar(ui) {
   const running = ui && ui.state === "running";
   const about = "Explore the same data with SQL in DuckDB's own UI. It needs the internet: DuckDB " +
     "downloads it once, and its page comes from ui.duckdb.org. Your data stays on this computer.";
-  $("duckdb").replaceChildren(...[
-    running ? h("a", { class: "btn primary", href: ui.url, target: "_blank", rel: "noopener" }, "Open DuckDB UI")
-            : h("button", { disabled: Boolean(ui && ui.state === "starting"),
+  return [
+    running ? h("a", { class: "btn primary", href: ui.url, target: "_blank", rel: "noopener",
+                       "data-key": "duckdb" }, "Open DuckDB UI")
+            : h("button", { disabled: Boolean(ui && ui.state === "starting"), "data-key": "duckdb",
                             onclick: () => act("/api/duckdb/open", {}) },
                 ui && ui.state === "starting" ? "Starting DuckDB UI ..." : "Start DuckDB UI"),
     running ? h("button", { class: "danger", onclick: () => act("/api/duckdb/close", {}) }, "Close it") : null,
@@ -326,56 +451,70 @@ function showDuckdb(ui, hasFeatures) {
       ? "It can read your feature files and change nothing. It has no password, so anyone with an " +
         "account on this computer can read them too until you close it." : about),
     ui && ui.state === "failed" ? h("pre", {}, "DuckDB's UI did not start. The features above still " +
-      "work without it.\n\n" + ui.error) : null].filter(Boolean));
+      "work without it.\n\n" + ui.error) : null];
 }
 
-function banner(text, code) {
-  $("banner").replaceChildren(text, code ? h("code", {}, code) : "");
-  $("banner").classList.remove("hidden");
+function banner(text) {
+  $("banner-text").textContent = text;
+  $("banner").classList.toggle("hidden", !text);
+}
+
+// What went wrong with an action stays until it is dismissed or another action is taken.
+// What went wrong with a refresh goes as soon as a refresh works.
+let unread = false;
+
+function showRunning(running) {
+  $("main").classList.toggle("hidden", !running);
+  $("stop-all").classList.toggle("hidden", !running);
+  $("off").classList.toggle("hidden", running);
+  if (!running) { document.title = "gradflo is not running"; banner(""); }
 }
 
 async function refresh() {
-  if (stopped) return;
   try {
     const status = await call("/api/status");
-    if (status.stopping) return showStopped();
-    $("banner").classList.add("hidden");
+    showRunning(!status.stopping);
+    if (status.stopping) return;
+    if (!unread) banner("");
     render(status);
     showDuckdb(status.duckdb, Boolean(status.features_stamp));
     showFeatures(status.features_stamp);
   } catch (error) {
-    if (error instanceof TypeError) showStopped();  // nothing is listening any more
-    else banner(error.message);
+    if (error instanceof TypeError) showRunning(false);  // nothing is listening
+    else if (!unread) banner(error.message);
   }
 }
 
 async function act(path, body) {
-  try { await call(path, body); } catch (error) { banner(error.message); }
-  refresh();
+  unread = false;
+  try { await call(path, body); banner(""); } catch (error) {
+    if (!(error instanceof TypeError)) { unread = true; banner(error.message); }
+  }
+  await refresh();
 }
 
-async function deploy(run) {
-  busy.add(run.model_id);
+async function whileBusy(id, work) {
+  busy.add(id);
   refresh();
+  try { await work(); } finally { busy.delete(id); refresh(); }
+}
+
+const stopModel = (dep) =>
+  whileBusy(dep.id, () => act("/api/deployments/stop", { id: dep.id }));
+
+const deploy = (run, failed) => whileBusy(run.model_id, async () => {
+  if (failed) await act("/api/deployments/stop", { id: failed.id });  // clear the old error
   await act("/api/deploy", { run_id: run.run_id, model_id: run.model_id, run_name: run.name });
-  busy.delete(run.model_id);
-  refresh();
-}
-
-function showStopped() {
-  stopped = true;
-  $("main").classList.add("hidden");
-  $("stop-all").classList.add("hidden");
-  banner("gradflo is not running. Start it again from your project with ",
-         "uv run gradflo start --panel");
-}
+});
 
 $("stop-all").addEventListener("click", () => $("confirm").showModal());
 $("cancel").addEventListener("click", () => $("confirm").close());
 $("confirm-stop").addEventListener("click", async () => {
   $("confirm").close();
-  try { await call("/api/stop", {}); showStopped(); } catch (error) { banner(error.message); }
+  await act("/api/stop", {});
 });
+$("banner-close").addEventListener("click", () => { unread = false; banner(""); });
+$("copy-start").addEventListener("click", (e) => copy(e.target, "uv run gradflo start --panel"));
 
 refresh();
 setInterval(refresh, 3000);

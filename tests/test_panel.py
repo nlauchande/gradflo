@@ -5,10 +5,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import mlflow
 import pytest
@@ -224,3 +226,31 @@ def test_duckdb_ui_opens_locked_and_closes(served):
     assert json.loads(request(base, "/api/status")[1])["duckdb"] is None
     with pytest.raises(OSError):
         LOCAL.open(ui["url"], timeout=3)
+
+
+# ------------------------------------------------------------------ page ---
+
+ROOT = Path(__file__).parents[1]
+DOCS = "https://nlauchande.github.io/gradflo/docs/"
+
+
+def test_page_has_the_colours_of_the_website():
+    """The page carries its own copy, since it has to work without the internet."""
+    def colours(text):
+        light, dark = re.findall(r":root \{(.*?)\}", text, re.DOTALL)[:2]
+        return [dict(re.findall(r"(--[\w-]+): ([^;]+);", block)) for block in (light, dark)]
+
+    page = colours(panel.PAGE.read_text(encoding="utf-8"))
+    website = colours((ROOT / "website" / "style.css").read_text(encoding="utf-8"))
+    for ours, theirs in zip(page, website, strict=True):
+        assert theirs and {name: ours.get(name) for name in theirs} == theirs
+
+
+def test_page_links_to_documentation_that_exists():
+    text = panel.PAGE.read_text(encoding="utf-8")
+    assert f'href="{DOCS}"' in text
+    linked = re.findall(re.escape(DOCS) + r"([\w/-]+)\.html", text)
+    linked += re.findall(r'DOCS \+ "([\w/-]+)\.html', text)
+    assert len(linked) == 2
+    for name in linked:
+        assert (ROOT / "docs" / f"{name}.md").is_file(), name

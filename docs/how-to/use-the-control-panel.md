@@ -2,7 +2,7 @@
 
 The control panel is one page that shows what is running and can serve a model with a click. It is experimental.
 
-![The control panel, with buttons for JupyterLab and MLflow and a list of recent runs](../images/panel.png)
+![The control panel: JupyterLab, MLflow and a served model with their addresses, and a list of recent runs](../images/panel.png)
 
 ## Open it
 
@@ -11,6 +11,8 @@ uv run gradflo start --panel
 ```
 
 The panel opens in place of JupyterLab. Its address, token included, is also printed on the **Panel** line.
+
+**Docs**, at the top, opens this documentation in a new tab.
 
 ## Serve a model
 
@@ -31,7 +33,7 @@ If the project has a feature list, the panel shows each feature, where it comes 
 
 ## Stop everything
 
-**Stop gradflo** does what Ctrl-C does.
+**Stop gradflo** does what Ctrl-C does. The page then shows the command to start again, and comes back by itself when gradflo is running on the same port.
 
 ## Change the port
 
