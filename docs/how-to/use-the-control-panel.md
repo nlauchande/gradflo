@@ -18,6 +18,10 @@ The panel opens in place of JupyterLab. Its address, token included, is also pri
 
 Find the run in the list and choose **Deploy**. The model answers on port 5050, or the next free one, and the panel shows its address. This is the same as `gradflo deploy <run-id> --mode realtime`. [Serve a model](serve-a-model.md) shows how to call it.
 
+**Copy curl** copies a command that calls the model. Put your own columns and rows in it. **Stop** stops the model.
+
+If the model stops with an error, the panel shows the end of its log and where to find the rest. **Deploy again**, on the run, clears the error and tries once more.
+
 Models served from the panel stop when gradflo stops. Batch predictions and SageMaker are on the command line only.
 
 ## Look at the features
