@@ -1,8 +1,10 @@
 # gradflo
 
-A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus five starter templates.
+A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus seven starter templates.
 
 Website: <https://nlauchande.github.io/gradflo/>
+
+Documentation: <https://nlauchande.github.io/gradflo/docs/>
 
 ## Quickstart
 
@@ -62,9 +64,11 @@ uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-project --te
 |---|---|---|---|
 | [`regression`](gradflo/templates/regression) | Predict a number | Diabetes progression (bundled) | none |
 | [`classification`](gradflo/templates/classification) | Predict a class, with a hyperparameter sweep | Breast cancer diagnosis (bundled) | none |
+| [`feature-store`](gradflo/templates/feature-store) | Predict late flights from an approved list of features (experimental) | New York flights, 2013 (in the project) | none |
 | [`vision`](gradflo/templates/vision) | Classify images with a small CNN | FashionMNIST (30 MB download) | PyTorch, installed for you |
 | [`llm`](gradflo/templates/llm) | Prompt a language model, trace and score it | Support tickets (in the project) | `openai`, installed for you |
-| [`agent-experiments`](gradflo/templates/agent-experiments) | Run a coding agent many times and compare setups | Three small coding tasks (in the project) | none; Claude Code for real runs |
+| [`nursery`](gradflo/templates/nursery) | Grow an agent's prompt with evals | Made-up returns requests (in the project) | none. Real runs call models through Claude Code |
+| [`agent-experiments`](gradflo/templates/agent-experiments) | Run a coding agent many times and compare setups | Three small coding tasks (in the project) | none. Real runs need Claude Code |
 
 To make the project yours, change the `load_data` function in `train.py`.
 
@@ -73,6 +77,19 @@ The scripts also run on their own. In a JupyterLab terminal:
 ```bash
 python train.py --sweep
 ```
+
+### The feature store
+
+This is experimental. It keeps one approved list of features that every model in a project draws from, and gives each row the values that were known at its date:
+
+```python
+from gradflo.features import load
+
+flights = load("flight_delay_v1")                  # the training table
+mine = load("flight_delay_v1", rows=my_flights)    # your own rows and dates
+```
+
+It works in any project: put Parquet or CSV files in `data/`, run `uv run gradflo features draft` and then `uv run gradflo features approve`. DuckDB does the joins, and Feast can do them instead. [`docs/features.md`](docs/features.md) has the details.
 
 ### The vision template
 
@@ -87,6 +104,28 @@ ollama pull llama3.2
 ```
 
 To use a hosted API instead, copy `.env.example` to `.env` in your project and set `LLM_BASE_URL`, `LLM_API_KEY` and `LLM_MODEL`.
+
+### The nursery template
+
+It improves an agent's prompt in stages and keeps the family tree of every version: its parent, its score and why it was kept or dropped.
+
+| Stage | What happens |
+|---|---|
+| Seed | A weak first prompt is scored on the training cases |
+| Sprout | A stronger model reads what the best prompt gets wrong and writes variants |
+| Prune | A variant is kept only if it clearly beats its parent |
+| Harden | The survivor meets cases it has never seen. What it fails becomes training cases |
+| Graduate | Your sign-off. Nothing does it for you |
+
+```bash
+python nursery.py evals
+```
+
+```bash
+python nursery.py grow
+```
+
+Prompts are files and every stage is a git commit, and every scoring pass is an MLflow run. `python nursery.py` with nothing after it is a practice run that needs no model. [`docs/agent-nursery.md`](docs/agent-nursery.md) shows a real run.
 
 ### The agent experiments template
 
@@ -111,6 +150,8 @@ All of these are run inside your project.
 | Change ports or other settings | Copy `.env.example` to `.env` and edit it |
 | Find your data | The MLflow database, models and logs are in `.gradflo/` |
 | Start again from nothing | Stop gradflo and delete `.gradflo/` |
+| See what is running, deploy a run or stop everything from a page | `uv run gradflo start --panel` (experimental, see [below](#the-control-panel)) |
+| Keep one approved list of features | `uv run gradflo features draft`, then `approve` and `list` (experimental, see [`docs/features.md`](docs/features.md)) |
 | Serve a trained model | `uv run gradflo deploy <run-id> --mode realtime` (see [`docs/deploy.md`](docs/deploy.md#3-serving-deploy-the-trained-model-with-gradflo-deploy)) |
 | Check that everything works | `uv run gradflo check` runs your script and notebook against a temporary MLflow server |
 | Update gradflo | `uv lock --upgrade-package gradflo` |
@@ -118,6 +159,20 @@ All of these are run inside your project.
 XGBoost and LightGBM install the same way (`uv add xgboost`). On macOS they also need `brew install libomp`, which is why the templates use scikit-learn's own gradient boosting.
 
 JupyterLab and MLflow listen on your machine only (`127.0.0.1`), and JupyterLab requires the token in the address that `gradflo start` prints.
+
+### The control panel
+
+This is experimental. `uv run gradflo start --panel` also prints a **Panel** address and opens it instead of JupyterLab:
+
+![The gradflo control panel](docs/images/panel.png)
+
+It shows whether JupyterLab and MLflow are running, with a button to open each, lists your recent MLflow runs, and has a **Stop gradflo** button that does what Ctrl-C does. **Docs** opens the [documentation](https://nlauchande.github.io/gradflo/docs/). **Deploy** on a run serves its model on your machine, the same as `gradflo deploy <run-id> --mode realtime`, on port 5050 or the next free one. Batch predictions and SageMaker stay on the command line.
+
+If the project has [features](docs/features.md), the panel lists them: what each is, where it comes from, who approved it, how much of it is empty, and its newest rows. **Start DuckDB UI** opens DuckDB's own page over the same data, for looking further with SQL.
+
+![Features in the control panel](docs/images/panel-features.png)
+
+The panel listens on `127.0.0.1` only and needs the same token as JupyterLab, which is in the address. Set `PANEL_PORT` in `.env` to change its port (8787).
 
 ## Moving off your laptop
 
@@ -131,7 +186,7 @@ Nothing in the templates is tied to your machine. Three things can move, indepen
 
 ## Working on gradflo itself
 
-Clone this repository only to change gradflo. `uv run pytest` runs the tests, `uv run gradflo check` runs every bundled template, and `uv run gradflo new ../scratch` creates a project that uses your clone.
+Clone this repository only to change gradflo. `uv run pytest` runs the tests, `uv run gradflo check` runs every bundled template, and `uv run gradflo new ../scratch` creates a project that uses your clone. The [documentation](docs/index.md) is Markdown in `docs/`; `uv run docs/build.py _site` builds the website with it and checks every link.
 
 ## Licence
 

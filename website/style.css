@@ -108,7 +108,7 @@ footer { border-top: 1px solid var(--line); padding: 28px 0; font-size: .9rem; c
   section { padding: 60px 0; } .hero { padding: 56px 0 64px; } .band { padding: 0 0 60px; }
 }
 @media (max-width: 560px) {
-  nav a:not(.gh) { display: none; }
+  .top nav a:not(.gh, .docs) { display: none; }
   .cards { grid-template-columns: 1fr; }
   .code pre { padding-top: 46px; }
   .uses div { grid-template-columns: 1fr; gap: 2px; }

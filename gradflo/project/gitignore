@@ -9,6 +9,9 @@ __pycache__/
 
 # gradflo local state (MLflow database, models, logs)
 .gradflo/
+# What MLflow makes when a script is run outside gradflo's JupyterLab
+mlflow.db
+mlruns/
 # Datasets downloaded by the templates
 data/
 
