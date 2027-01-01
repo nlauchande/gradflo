@@ -7,7 +7,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/). It helps
 ## Train a model
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new tumours --template classification
+uvx gradflo new tumours --template classification
 cd tumours
 uv run gradflo start
 ```

@@ -1,0 +1,60 @@
+name: release
+
+# Pushing a tag such as v0.1.0 publishes that version to PyPI and creates a
+# GitHub release. The tag must match `version` in pyproject.toml.
+#
+# One-time setup on PyPI (Account > Publishing > add a GitHub publisher):
+#   PyPI project name: gradflo        Owner: nlauchande     Repository: gradflo
+#   Workflow name:     release.yml    Environment: pypi
+# PyPI then trusts this workflow, so no token is stored.
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: check
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/gradflo/
+    permissions:
+      contents: write  # create the GitHub release
+      id-token: write  # prove to PyPI that this workflow is the publisher
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+      - name: Check that the tag matches the version in pyproject.toml
+        shell: bash
+        run: |
+          version="$(uv version --short)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME but pyproject.toml says $version."
+            exit 1
+          fi
+      - name: Build the package
+        run: uv build
+      - name: Create a project with the built package
+        shell: bash
+        run: |
+          uv venv "$RUNNER_TEMP/venv"
+          uv pip install --python "$RUNNER_TEMP/venv" dist/*.whl
+          "$RUNNER_TEMP/venv/bin/gradflo" --version
+          "$RUNNER_TEMP/venv/bin/gradflo" new "$RUNNER_TEMP/smoke" --template regression --no-git
+      - name: Publish to PyPI
+        run: uv publish
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/* --title "gradflo ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag

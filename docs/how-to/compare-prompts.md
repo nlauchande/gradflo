@@ -5,7 +5,7 @@ The `llm` template scores a prompt on labelled examples and records each try in 
 ## Create the project
 
 ```bash
-uvx --from git+https://github.com/nlauchande/gradflo gradflo new my-prompts --template llm
+uvx gradflo new my-prompts --template llm
 cd my-prompts
 ```
 
