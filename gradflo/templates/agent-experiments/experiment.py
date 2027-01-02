@@ -107,11 +107,46 @@ def differences(old: dict, new: dict, where: str = "") -> list[str]:
     return changed
 
 
+def installed(experiment: Experiment, made_with: dict[str, str]) -> dict[str, str]:
+    """The version of each arm's harness on this machine. It has to be the one
+    the arm asks for with `version`, and the one that made the runs so far."""
+    found = {}
+    for name, arm in experiment.arms.items():
+        harness = harnesses.HARNESSES[arm.agent.harness]
+        try:
+            found[name] = harness.version(arm.agent)
+        except FileNotFoundError as exc:
+            raise ExperimentError(str(exc)) from None
+        asked, before = arm.agent.version, made_with.get(name)
+
+        def install(version: str) -> str:
+            command = harness.how_to_install(version)
+            return "Install that version" + (f" with `{command}`" if command else "")
+
+        if before is not None and asked not in ("", before):
+            raise ExperimentError(
+                f"Arm {name} asks for {arm.agent.harness} {asked}, and its runs so far were made "
+                f"with {before}. Put `version` back, or give the experiment a new `name`.")
+        if before is not None and found[name] != before:
+            raise ExperimentError(
+                f"The runs of {name} so far were made with {arm.agent.harness} {before}, and this "
+                f"machine has {found[name]}. {install(before)}, or give the experiment a new "
+                "`name` to start again with this one.")
+        if asked and found[name] != asked:
+            raise ExperimentError(
+                f"Arm {name} asks for {arm.agent.harness} {asked}, and this machine has "
+                f"{found[name]}. {install(asked)}, or change `version`.")
+    return found
+
+
 def prepare(experiment: Experiment, record: Record, sources: Sources, *, save: bool) -> None:
     """Write the plan the first time, and check it has not changed after that.
-    The hidden tests and the gates are tried on the workspaces the agent will
-    start with, before any money is spent."""
+    The version of each harness is part of it: the one found at the first run
+    is the one every later run has to be made with. The hidden tests and the
+    gates are tried on the workspaces the agent will start with, before any
+    money is spent."""
     old = record.plan.get("definition")
+    versions = installed(experiment, record.plan.get("agent_versions", {}))
     new = definition(experiment, sources, old)
     if old:
         changed = differences(old, new)
@@ -124,11 +159,6 @@ def prepare(experiment: Experiment, record: Record, sources: Sources, *, save: b
             record.save_plan()
         return
 
-    try:
-        versions = {n: harnesses.HARNESSES[a.agent.harness].version(a.agent)
-                    for n, a in experiment.arms.items()}
-    except FileNotFoundError as exc:
-        raise ExperimentError(str(exc)) from None
     start_scores: dict[str, float] = {}
     for name, task in experiment.tasks.items():
         for arm in experiment.arms.values():
@@ -232,6 +262,10 @@ def status(experiment: Experiment, record: Record, state: str = "", cap_usd: flo
         "spent_usd": round(record.spent(), 6), "cap_usd": cap_usd or experiment.cap_usd,
         "pass_score": experiment.pass_score, "close_enough": experiment.close_enough,
         "harnesses": of_arm,
+        # What every run of an arm is held to.
+        "held_to": {name: {"harness": arm.agent.harness, "model": arm.agent.model,
+                           "version": record.plan.get("agent_versions", {}).get(name, "")}
+                    for name, arm in experiment.arms.items()},
         "simulated": [n for n, h in of_arm.items() if harnesses.HARNESSES[h].simulated], "models": models, "agent_versions": versions,
         "states": states, "warnings": warnings, "results": str(record.folder),
     }
@@ -264,6 +298,9 @@ def attempt_task(experiment: Experiment, arm: Arm, task: Task, repeat: int, take
         attempt.update(asdict(outcome), ended=now(), gate_passed=None, gate_seconds=0.0,
                        gate_cost_usd=0.0, feedback="")
         log.append(attempt)
+        wrong = harnesses.HARNESSES[arm.agent.harness].mismatch(arm.agent, outcome)
+        if wrong:  # whatever it did, it cannot be compared with the other runs
+            return harnesses.MISMATCHED, wrong, log
         if outcome.state != harnesses.COMPLETED or not arm.gate:
             return outcome.state, outcome.error, log
 
@@ -293,6 +330,8 @@ def one_run(experiment: Experiment, record: Record, sources: Sources,
     """Make one run, score it and write it down. Returns its row."""
     plan = record.plan["definition"]
     arm, task = experiment.arms[arm_name], experiment.tasks[task_name]
+    # Hold the run to the version that the experiment started with.
+    arm = replace(arm, agent=replace(arm.agent, version=record.plan["agent_versions"][arm_name]))
     # A run that said nothing about the arm is made again, as the next take.
     take = 1 + sum(1 for line in record.lines() if line["event"] == "started" and
                    (line["arm"], line["task"], line["repeat"]) == (arm_name, task_name, repeat))
@@ -341,6 +380,7 @@ def one_run(experiment: Experiment, record: Record, sources: Sources,
         "tool_calls": sum(a["tool_calls"] for a in attempts),
         "permission_denials": sum(a["permission_denials"] for a in attempts),
         "model": ", ".join(sorted({a["model"] for a in attempts if a["model"]})),
+        "main_model": ", ".join(sorted({m for a in attempts for m in a["main_model"].split(", ") if m})),
         "agent_version": next((a["agent_version"] for a in attempts if a["agent_version"]),
                               record.plan["agent_versions"][arm_name]),
         "error": error,
@@ -384,6 +424,8 @@ def run(config: str | Path = "experiment.toml", *, cap_usd: float | None = None,
       paused          `max_runs` were made
       interrupted     stopped with Ctrl-C
       unavailable     the agent could not reach a model, several times in a row
+      mismatched      a run was made by another version of the harness, or another
+                      model, than the experiment is held to
       scoring_failed  the hidden tests broke; look at them before spending more
       planned         with `dry_run`: nothing was started
     Call it again to continue. `report` in the answer is the comparison so far.
@@ -407,7 +449,8 @@ def run(config: str | Path = "experiment.toml", *, cap_usd: float | None = None,
             f"{len(experiment.tasks)} tasks x {current['repeats']} repeats.")
         log(f"At most {most:.2f} USD more, with a cap of {cap:g} USD in all.")
         for name, about in record.plan["definition"]["arms"].items():
-            log(f"  arm   {name:<16} {about['version'][:12]:<12}  {about['harness']}, "
+            log(f"  arm   {name:<16} {about['version'][:12]:<12}  "
+                f"{' '.join(filter(None, [about['harness'], record.plan['agent_versions'][name]]))}, "
                 f"{about['model'] or 'default model'}, "
                 f"up to {about['max_usd_per_run']:g} USD a run"
                 + (f", gate {about['gate']}, up to {about['max_attempts']} attempts"
@@ -455,6 +498,9 @@ def run(config: str | Path = "experiment.toml", *, cap_usd: float | None = None,
                 + (f"  ({row['error'].splitlines()[0][:120]})" if row["error"] else ""))
             if row["state"] == harnesses.INTERRUPTED:
                 state = "interrupted"
+                break
+            if row["state"] == harnesses.MISMATCHED:
+                state = "mismatched"
                 break
             if row["state"] == harnesses.UNAVAILABLE:
                 out_of_reach += 1
@@ -505,6 +551,8 @@ NEXT = {
     "paused": "Paused. Run the same command again to continue.",
     "interrupted": "Interrupted. Run the same command again to continue.",
     "unavailable": "Stopped: the agent could not reach a model. Fix that, then run it again.",
+    "mismatched": "Stopped: a run was not made by the version and model the experiment is held "
+                  "to, and is left out. See its error in runs.jsonl, fix that, then run it again.",
     "scoring_failed": "Stopped: the hidden tests broke. Look at them before spending more.",
 }
 

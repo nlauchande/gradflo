@@ -11,6 +11,7 @@ in `HARNESSES`. Then an arm can use it with `harness = "<name>"`.
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import sys
@@ -24,6 +25,9 @@ REJECTED = "rejected"  # the arm's gate still said no when its attempts or money
 # These say nothing about the setup being tested, so the run is made again:
 UNAVAILABLE = "unavailable"  # no model could be reached (not signed in, usage limit, outage)
 INTERRUPTED = "interrupted"  # the experiment itself was stopped
+# Another version of the harness, or another model, did the work. The run is
+# kept out of the comparison and the experiment stops until that is put right.
+MISMATCHED = "mismatched"
 COUNTED = (COMPLETED, FAILED, TIMED_OUT, OVER_BUDGET, REJECTED)
 
 
@@ -31,6 +35,7 @@ COUNTED = (COMPLETED, FAILED, TIMED_OUT, OVER_BUDGET, REJECTED)
 class AgentConfig:
     # An arm can set its own value for all of these but the time limit.
     harness: str = "fake"
+    version: str = ""  # of the harness. Empty: the one installed when the experiment starts
     model: str = ""
     args: list[str] = field(default_factory=list)
     command: list[str] = field(default_factory=list)  # for the harness "command"
@@ -47,7 +52,8 @@ class Outcome:
     turns: int | None = None
     tool_calls: int = 0
     permission_denials: int = 0
-    model: str = ""
+    model: str = ""  # every model that was used, helpers and subagents included
+    main_model: str = ""  # the ones that did the agent's own turns
     agent_version: str = ""
     error: str = ""
 
@@ -70,6 +76,28 @@ class Harness:
         """The installed version. Raises FileNotFoundError if there is none."""
         raise NotImplementedError
 
+    def how_to_install(self, version: str) -> str:
+        """A command that installs that version, if there is one."""
+        return ""
+
+    def check_model(self, model: str) -> str:
+        """What is wrong with this name for a model, if it does not always mean
+        the same model. Empty if it is fine."""
+        return ""
+
+    def mismatch(self, config: AgentConfig, outcome: Outcome) -> str:
+        """Why this call cannot be compared with the others: it was made by
+        another version than `config.version`, or its turns by another model
+        than `config.model`. Empty if it can, or if the harness did not say."""
+        if config.version and outcome.agent_version and outcome.agent_version != config.version:
+            return (f"this run was made by version {outcome.agent_version}, and the experiment "
+                    f"is held to {config.version}")
+        others = [m for m in outcome.main_model.split(", ")
+                  if m and config.model and not same_model(config.model, m)]
+        if others:
+            return (f"{' and '.join(others)} did this run, and the arm is held to {config.model}")
+        return ""
+
     def read_outcome(self, events: list[dict], returncode: int) -> Outcome:
         """How a call ended and what it used. Leave `cost_usd` as None if the
         harness did not say: the most allowed then counts as spent. A call that
@@ -82,6 +110,18 @@ class Harness:
         `end`, the `id` of a tool call, and as `parent` the ID of the tool call
         that started the subagent it belongs to, if any."""
         raise NotImplementedError
+
+
+def same_model(asked: str, got: str) -> bool:
+    """Whether a model's name as reported is the one asked for. A report may
+    add a date or the name of a cloud to it, and leaves out an option in square
+    brackets such as [1m]."""
+    asked, got = (re.sub(r"\[[^\]]*\]$", "", name.strip()) for name in (asked, got))
+    if asked not in got:
+        return False
+    # claude-x-5 is claude-x-5-20261101, but it is not claude-x-5-6.
+    rest = got[got.index(asked) + len(asked):]
+    return not re.match(r"-\d{1,2}(\D|$)", rest)
 
 
 def _tokens(usage: dict) -> dict[str, int]:
@@ -136,6 +176,17 @@ class ClaudeCode(Harness):
                                 timeout=60, stdin=subprocess.DEVNULL)
         return result.stdout.strip().split(" ")[0]
 
+    def how_to_install(self, version):
+        return f"npm install -g @anthropic-ai/claude-code@{version}"
+
+    def check_model(self, model):
+        # `sonnet` was claude-sonnet-5-5 in Claude Code 2.1.353 and is
+        # claude-sonnet-5-6 from 2.1.354. A full name has its numbers in it.
+        if any(character.isdigit() for character in model):
+            return ""
+        return (f"`{model}` is a short name, and Claude Code decides which model it means: a newer "
+                "version can pick a newer model. Give the full name, such as claude-sonnet-5-6")
+
     def read_outcome(self, events, returncode):
         init = next((e for e in events if e.get("subtype") == "init"), {})
         result = next((e for e in reversed(events) if e.get("type") == "result"), None)
@@ -156,6 +207,11 @@ class ClaudeCode(Harness):
 
         denials = (result or {}).get("permission_denials") or []
         models = sorted(per_model) or sorted({m["model"] for m in messages if m.get("model")})
+        # The agent's own turns. A subagent may be given another model by the
+        # harness, and so may small jobs such as naming the session.
+        own = sorted({e["message"]["model"] for e in events if e.get("type") == "assistant"
+                      and isinstance(e.get("message"), dict) and not e.get("parent_tool_use_id")
+                      and e["message"].get("model") not in (None, "", "<synthetic>")})
         outcome = Outcome(
             COMPLETED, 0.0, tokens=tokens,
             cost_usd=(result or {}).get("total_cost_usd"),
@@ -164,6 +220,8 @@ class ClaudeCode(Harness):
                            if isinstance(b, dict) and b.get("type") == "tool_use"),
             permission_denials=len(denials),
             model=", ".join(models) or init.get("model", ""),
+            # Before its first turn, the model the harness says it will use.
+            main_model=", ".join(own) or init.get("model", ""),
             agent_version=init.get("claude_code_version", ""),
         )
 
@@ -240,6 +298,12 @@ class Fake(ClaudeCode):
     def version(self, config):
         return "fake-1"
 
+    def how_to_install(self, version):
+        return ""
+
+    def check_model(self, model):
+        return ""
+
 
 class Command(ClaudeCode):
     """A command of yours. What it prints is read as Claude Code's, and it may
@@ -253,6 +317,12 @@ class Command(ClaudeCode):
 
     def version(self, config):
         _find(config.command[0])
+        return ""
+
+    def how_to_install(self, version):
+        return ""
+
+    def check_model(self, model):
         return ""
 
 
