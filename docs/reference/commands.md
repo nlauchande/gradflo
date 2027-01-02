@@ -18,7 +18,7 @@ Creates a project in a new or empty folder, with its own git repository and firs
 
 | Option | Meaning | Default |
 |---|---|---|
-| `--template`, `-t` | `regression`, `classification`, `feature-store`, `vision`, `llm` or `nursery`. See [Templates](templates.md) | Asked. Without a terminal, `regression` |
+| `--template`, `-t` | `regression`, `classification`, `feature-store`, `vision`, `llm`, `nursery` or `agent-experiments`. See [Templates](templates.md) | Asked. Without a terminal, `regression` |
 | `--no-git` | Do not create a git repository | Create one |
 
 Before you have a project, run it with uvx:
@@ -52,7 +52,7 @@ If `MLFLOW_TRACKING_URI` is set, no local MLflow is started. If a port is busy, 
 gradflo check [--only FOLDER ...]
 ```
 
-Runs the project's script and `walkthrough.ipynb` against a temporary MLflow server, and deletes that server's data afterwards. It checks every folder in the project that has a notebook called `walkthrough.ipynb` next to a `train.py`, `evaluate.py` or `nursery.py`.
+Runs the project's script and `walkthrough.ipynb` against a temporary MLflow server, and deletes that server's data afterwards. It checks every folder in the project that has a notebook called `walkthrough.ipynb` next to a `train.py`, `evaluate.py`, `nursery.py` or `experiment.py`.
 
 `--only` limits it to folders with these names.
 

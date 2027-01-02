@@ -6,7 +6,7 @@
 <title>gradflo: a local machine learning environment in one command</title>
 <meta name="description" content="gradflo creates a machine learning project of your own from a starter template and starts JupyterLab and MLflow experiment tracking with one command, already wired together.">
 <meta property="og:title" content="gradflo">
-<meta property="og:description" content="A local machine learning environment that starts with one command: JupyterLab, MLflow and six starter templates.">
+<meta property="og:description" content="A local machine learning environment that starts with one command: JupyterLab, MLflow and seven starter templates.">
 <meta property="og:type" content="website">
 <meta name="color-scheme" content="light dark">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
@@ -106,7 +106,7 @@ uv run gradflo start">
 
 <section id="templates" class="alt">
   <div class="wrap">
-    <h2>Six starter templates</h2>
+    <h2>Seven starter templates</h2>
     <p class="sub">Each one is a script that logs to MLflow, and a notebook that walks through it step by step. Pick one when you create a project, or pass <code>--template</code>, then put your own data in place of the sample.</p>
     <div class="cards">
       <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/regression">
@@ -143,6 +143,12 @@ uv run gradflo start">
         <span class="tag">nursery</span>
         <h3>Improve an agent's prompt</h3>
         <p>Grow better versions of it, and keep only those that clearly score higher on your cases.</p>
+        <span class="meta">Real runs need Claude Code</span>
+      </a>
+      <a class="card" href="https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/agent-experiments">
+        <span class="tag">agent-experiments</span>
+        <h3>Compare coding agent setups</h3>
+        <p>Run an agent many times per setup, score it with hidden tests, and tell a real difference from luck.</p>
         <span class="meta">Real runs need Claude Code</span>
       </a>
     </div>

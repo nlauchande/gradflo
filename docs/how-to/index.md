@@ -27,4 +27,5 @@ Each guide gets one job done. They assume you have a gradflo project and know ho
 
 - [Connect an agent to a model](connect-an-agent.md)
 - [Grow an agent's prompt](grow-a-prompt.md)
+- [Compare coding agent setups](compare-coding-agents.md)
 - [Teach a coding agent to use gradflo](install-skills.md)

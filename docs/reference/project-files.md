@@ -4,7 +4,7 @@ What `gradflo new` creates, and what appears later.
 
 | File or folder | What it is | In git |
 |---|---|---|
-| `train.py` | The script that trains and logs to MLflow. `evaluate.py` in the `llm` template, `nursery.py` in `nursery` | Yes |
+| `train.py` | The script that trains and logs to MLflow. `evaluate.py` in the `llm` template, `nursery.py` in `nursery`, `experiment.py` in `agent-experiments` | Yes |
 | `walkthrough.ipynb` | A notebook that goes through the script step by step | Yes |
 | `pyproject.toml` | Your libraries. gradflo is one of them | Yes |
 | `uv.lock` | The exact version of every library. Appears the first time you use `uv run` | Yes, commit it |
@@ -14,6 +14,7 @@ What `gradflo new` creates, and what appears later.
 | `.env` | Your settings, if you make one | No |
 | `Dockerfile`, `compose.yaml`, `.dockerignore` | For [containers](../how-to/run-in-containers.md) | Yes |
 | `data/` | Your data, and what templates download | No |
+| `results/` | The runs and reports of the `agent-experiments` template | Yes, except its `.lock` files |
 | `.venv/` | The installed libraries. uv makes it again if you delete it | No |
 | `.gradflo/` | Runs, models and logs. See below | No |
 | `mlflow.db`, `mlruns/` | Only there if you [trained outside JupyterLab](../how-to/fix-problems.md#my-run-is-not-in-mlflow) | No |

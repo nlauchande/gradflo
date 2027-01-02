@@ -10,8 +10,9 @@ Choose one with `gradflo new <folder> --template <name>`. Each has a script and 
 | [`vision`](#vision) | Classify images | FashionMNIST, 70,000 pictures of clothing | The data, 30 MB, and PyTorch, about 5 GB on Linux |
 | [`llm`](#llm) | Prompt a language model and score it | 24 support tickets, in the project | The `openai` library |
 | [`nursery`](#nursery) | Grow an agent's prompt | Made-up returns requests, in the project | None |
+| [`agent-experiments`](#agent-experiments) | Compare coding agent setups | Three small coding tasks, in the project | None |
 
-Each script ends by printing `MLflow run: <run-id>`, except `nursery.py`. Options below are for the script, as in `python train.py --model ridge`.
+Each script ends by printing `MLflow run: <run-id>`, except `nursery.py` and `experiment.py`. Options below are for the script, as in `python train.py --model ridge`.
 
 ## regression
 
@@ -106,3 +107,26 @@ Script: `nursery.py`. MLflow experiments: `gradflo-nursery`, and `gradflo-nurser
 | `--rounds` | `grow` | How many times to harden | 2 |
 | `--generations` | `grow` | Sprout and prune this many times before each harden | 2 |
 | `--unseen` | `grow` | Fresh unseen cases to make between rounds | 30 |
+
+## agent-experiments
+
+Script: `experiment.py`. MLflow experiment: `gradflo-agents-<name>`, with the `name` from `experiment.toml`. Extra files: `experiment.toml`, `tasks/`, `arms/`, `gates/`, the modules `experiment.py` uses, and later `results/`. `fake_agent.py` stands in for a real agent in the example and in `gradflo check`.
+
+| Command | What it does |
+|---|---|
+| `python experiment.py` | The same as `run` |
+| `python experiment.py run [config]` | Makes the runs that are left, then reports |
+| `python experiment.py report [config]` | Compares the recorded runs and starts none. Copies to MLflow any run it does not have |
+
+`config` is a settings file. Without it, `experiment.toml` is used.
+
+| Option | For | Meaning | Default |
+|---|---|---|---|
+| `--cap` | `run` | Spending cap for the whole experiment, in US dollars | `cap_usd` in the settings file |
+| `--max-runs` | `run` | Pause after this many runs | No limit |
+| `--dry-run` | `run` | Show the plan and the most it can cost, and start nothing | Off |
+| `--evaluation-runs` | `report` | Also make an MLflow evaluation run for each setup | Off |
+| `--results` | Both | Where to keep the results | `results/` |
+| `--json` | Both | Print the answer as one line of JSON, and progress on standard error | Off |
+
+Each agent run is a child run with its score, cost, tokens, time and a trace. The parent run has the report. See [Compare coding agent setups](../how-to/compare-coding-agents.md).

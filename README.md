@@ -1,6 +1,6 @@
 # gradflo
 
-A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus six starter templates.
+A local machine learning environment that starts with one command: JupyterLab, MLflow experiment tracking and the usual libraries, already wired together, plus seven starter templates.
 
 Website: <https://nlauchande.github.io/gradflo/>
 
@@ -70,6 +70,7 @@ uvx gradflo new my-project --template classification
 | [`vision`](https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/vision) | Classify images with a small CNN | FashionMNIST (30 MB download) | PyTorch, installed for you |
 | [`llm`](https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/llm) | Prompt a language model, trace and score it | Support tickets (in the project) | `openai`, installed for you |
 | [`nursery`](https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/nursery) | Grow an agent's prompt with evals | Made-up returns requests (in the project) | none. Real runs call models through Claude Code |
+| [`agent-experiments`](https://github.com/nlauchande/gradflo/tree/main/gradflo/templates/agent-experiments) | Run a coding agent many times and compare setups | Three small coding tasks (in the project) | none. Real runs need Claude Code |
 
 To make the project yours, change the `load_data` function in `train.py`.
 
@@ -127,6 +128,19 @@ python nursery.py grow
 ```
 
 Prompts are files and every stage is a git commit, and every scoring pass is an MLflow run. `python nursery.py` with nothing after it is a practice run that needs no model. [`docs/agent-nursery.md`](https://github.com/nlauchande/gradflo/blob/main/docs/agent-nursery.md) shows a real run.
+
+### The agent experiments template
+
+It answers questions such as "do these instructions help?" or "does a small model with a review step do as well as a large one?". It runs a coding agent many times under each setup, scores every run with hidden tests, and shows each difference next to the spread between identical runs, so you can tell a real one from luck.
+
+```bash
+python experiment.py                    # the example, with a fake agent: no model, no cost
+python experiment.py run --dry-run      # what would run, and the most it can cost
+python experiment.py run --max-runs 3   # a short pilot
+python experiment.py run --cap 25       # the rest, up to 25 USD in all
+```
+
+Each run is recorded in MLflow with its score, cost, tokens, time and a trace. [`docs/agent-experiments.md`](https://github.com/nlauchande/gradflo/blob/main/docs/agent-experiments.md) explains the settings, the report, how to call it from another program, and which MLflow features it uses.
 
 ## Everyday use
 

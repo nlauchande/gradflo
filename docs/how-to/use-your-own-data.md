@@ -53,3 +53,4 @@ The notebook's text still talks about the sample data. Edit it as you go.
 | `vision` | `load_data`, `CLASS_NAMES` and the first layer of `SmallCNN` in `train.py` |
 | `llm` | `tickets.csv`, and `LABELS` and `PROMPTS` in `evaluate.py`. See [Compare prompts](compare-prompts.md) |
 | `nursery` | `desk.py`, `cases/` and `prompts/v0.md`. See [Grow an agent's prompt](grow-a-prompt.md) |
+| `agent-experiments` | `experiment.toml`, `tasks/` and `arms/`. See [Compare coding agent setups](compare-coding-agents.md) |

@@ -32,7 +32,7 @@ NAV = {
         "use-your-own-data", "change-your-project", "use-the-control-panel", "compare-prompts",
         "serve-a-model", "share-mlflow", "train-elsewhere", "run-in-containers",
         "deploy-to-sagemaker", "build-a-feature-list", "join-with-feast", "connect-an-agent",
-        "grow-a-prompt", "install-skills", "fix-problems"]),
+        "grow-a-prompt", "compare-coding-agents", "install-skills", "fix-problems"]),
     "reference": ("Reference", [
         "commands", "settings", "project-files", "templates", "features", "agent-tools"]),
     "explanation": ("Explanation", [

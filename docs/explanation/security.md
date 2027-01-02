@@ -22,6 +22,8 @@ Loading a model file can run code that is inside it. Only load models you or you
 
 The agent tools also import your `train.py` and call `load_data`. They do not train. None of the four tools can train, delete, register or deploy.
 
+The `agent-experiments` template lets a coding agent work in a temporary folder, with your user's rights. Your settings in `experiment.toml` decide which commands it may run. Use `bypassPermissions` only in a container or on a machine you can throw away.
+
 Queries in the feature store are locked down. They can read the files named in `features.toml` and nothing else, and cannot write or go online.
 
 ## What is kept on disk
@@ -37,5 +39,6 @@ All of these are in the project's `.gitignore`, and so is `data/`.
 - uv downloads libraries, and templates may download sample data.
 - The `llm` template sends your examples to whatever `LLM_BASE_URL` names. The default is on your machine.
 - The `nursery` template sends your prompts and cases to Anthropic, through Claude Code.
+- The `agent-experiments` template lets Claude Code work on your tasks, so it sends Anthropic the prompts and whatever files the agent reads. The example's fake agent sends nothing.
 - The DuckDB UI loads its page from `ui.duckdb.org`.
 - MLflow may send usage data to its makers. `MLFLOW_DISABLE_TELEMETRY=true` in `.env` turns that off. The agent tools turn it off themselves.
